@@ -803,8 +803,8 @@ test('both history blocks sit in the dedicated bottom Settings section with one 
   const help = settingsHtml.indexOf('id="help-usage-scope"');
   const activity = settingsHtml.indexOf('data-setting-card="showUsageActivity" data-checked="false"');
   const models = settingsHtml.indexOf('data-setting-card="showModelUsage" data-checked="false"');
-  assert.ok(queue > 0 && queue < scope && scope < help && help < activity && activity < models);
-  assert.match(settingsHtml, /data-settings-scope="usage"[\s\S]*?<div class="setting-head" tabindex="0" aria-describedby="help-usage-scope">/);
+  assert.ok(queue > 0 && queue < scope && scope < activity && activity < help && help < models);
+  assert.match(settingsHtml, /data-setting-card="showUsageActivity"[\s\S]*?aria-describedby="help-usage-scope"/);
   assert.match(UI_HTML, /\.usage-total > b \{ overflow: hidden; text-overflow: ellipsis;/);
   assert.match(UI_HTML, /<section class="stats-usage" id="usage-root" hidden>\s*<div class="usage-block" id="usage-activity" hidden><\/div>\s*<div class="usage-block" id="usage-models" hidden><\/div>/);
   assert.match(UI_HTML, /\.stats-usage\[hidden\], \.usage-block\[hidden\] \{ display: none; \}/);

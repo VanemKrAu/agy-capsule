@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { summarizeContextHistory, summarizeGeneration, summarizeSubagentTurnSpeed, summarizeTurnSpeed, summarizeTurnQueue } from './metrics.mjs';
+import { summarizeContextHistory, summarizeGeneration, summarizeConversationSpeed, summarizeSubagentTurnSpeed, summarizeTurnSpeed, summarizeTurnQueue } from './metrics.mjs';
 export { summarizeContextHistory };
 import { classifyRequestError } from './errors.mjs';
 import { summarizeSubagentExecution, summarizeSubagentTurnMetrics, summarizeTurnMetrics } from './turn_metrics.mjs';
@@ -295,20 +295,27 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
   // Start accumulating from the latest compaction checkpoint so pre-compaction
   // output/thinking tokens do not inflate the active context breakdown.
   let epochStart = 0;
+  const compactionIndices = new Set();
   if (turns.length > 0) {
+    let foundLatestCp = false;
     for (const cp of cpRows) {
       const postIdx = turns.findIndex((t) => t.lastStepIndex >= cp.idx);
       if (postIdx >= 0) {
-        epochStart = postIdx;
-        break;
+        compactionIndices.add(postIdx);
+        if (!foundLatestCp) {
+          epochStart = postIdx;
+          foundLatestCp = true;
+        }
       }
     }
     for (let i = epochStart + 1; i < turns.length; i++) {
       if (turns[i].contextTokens < turns[i - 1].contextTokens * 0.7) {
+        compactionIndices.add(i);
         epochStart = i;
       }
     }
   }
+  const compactionCount = Math.max(cpRows.length, compactionIndices.size);
 
   const latest = turns[turns.length - 1] || {
     uncachedIn: 0,
@@ -337,7 +344,7 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
   const totalOutputTokens = Math.round(rawOut * genScale);
   const totalThinkingTokens = Math.round(rawThink * genScale);
 
-  let turnQueue, requestError, turnSpeed = null, childTurnMetrics = null;
+  let turnQueue, requestError, turnSpeed = null, childTurnMetrics = null, cacheMissCount = 0;
   if (subagent) {
     // Parent messages and task notifications can start fresh executions without
     // a USER_INPUT step. Never roll previous executions into this one's alerts.
@@ -352,6 +359,7 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
       const linked = request.stepIndices.map(idx => executionByStep.get(idx)).filter(Boolean);
       return linked.length > 0 && linked.every(id => id === executionId);
     }) : [];
+    cacheMissCount = requests.filter(r => r.contextTokens > 0 && r.cachedIn === 0).length;
     const childExecutors = executors.filter(item => item.executionId === executionId);
     turnQueue = summarizeTurnQueue(requests, steps, steps[0]?.idx, childExecutors, true);
     requestError = visibleLocalRequestError(requests.at(-1), steps);
@@ -375,11 +383,40 @@ export function readConversationSnapshot(dbPath, includeTurnMetrics = true) {
     turnQueue = summarizeTurnQueue(parsedRequests, turnSteps, userStepIndex, executors);
     turnSpeed = summarizeTurnSpeed(parsedRequests, turnSteps, userStepIndex);
     requestError = visibleLocalRequestError(latestTurnRequest, turnSteps);
+    cacheMissCount = parsedRequests.filter(r =>
+      r.contextTokens > 0
+      && (userStepIndex === null || r.lastStepIndex < 0 || r.lastStepIndex >= userStepIndex)
+      && r.cachedIn === 0
+    ).length;
+  }
+
+  const conversationSpeed = summarizeConversationSpeed(parsedRequests);
+  const conversationUsage = { uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, total: 0, requests: 0 };
+  const seenUsageIds = new Set();
+  for (const row of rawRows) {
+    const parsed = parseUsageRow(row.data, () => undefined);
+    if (!parsed) continue;
+    if (parsed.id) {
+      if (seenUsageIds.has(parsed.id)) continue;
+      seenUsageIds.add(parsed.id);
+    }
+    conversationUsage.uncached += parsed.uncached;
+    conversationUsage.cacheRead += parsed.cacheRead;
+    conversationUsage.cacheWrite += parsed.cacheWrite;
+    conversationUsage.output += parsed.output;
+    conversationUsage.total += parsed.uncached + parsed.cacheRead + parsed.cacheWrite + parsed.output;
+    conversationUsage.requests++;
   }
 
   return {
     ...(subagent && { subagent: { model: parsedRequests.at(-1)?.modelDisplayName || '' } }),
     turnSpeed,
+    avgTps: conversationSpeed.avgTps,
+    tpsStdDev: conversationSpeed.tpsStdDev,
+    measuredSpeedRequests: conversationSpeed.measuredRequests,
+    compactionCount,
+    cacheMissCount,
+    conversationUsage,
     turnQueue,
     turnMetrics: subagent ? childTurnMetrics : includeTurnMetrics
       ? summarizeTurnMetrics(parsedRequests, turnSteps.map(step => ({ ...step, completedAtMs: step.recordedCompletedAtMs })), metricsUserStepIndex, executors) : null,
@@ -475,6 +512,49 @@ export function readConversationUsage(dbPath, { immutable = true } = {}) {
     return db.prepare('SELECT data FROM gen_metadata ORDER BY idx ASC').all()
       .map(row => parseUsageRow(row.data, stepMetadata))
       .filter(Boolean);
+  } finally {
+    db.close();
+  }
+}
+
+export function readConversationTimeline(dbPath) {
+  const db = new DatabaseSync(dbPath, { readOnly: true, timeout: 150 });
+  try {
+    db.exec('PRAGMA busy_timeout = 150');
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='steps'").get()) return [];
+    const cols = db.prepare('PRAGMA table_info(steps)').all();
+    const hasPayload = cols.some(c => c.name === 'step_payload');
+    const sql = hasPayload
+      ? 'SELECT idx, metadata, step_payload FROM steps WHERE step_type = 14 ORDER BY idx ASC'
+      : 'SELECT idx, metadata FROM steps WHERE step_type = 14 ORDER BY idx ASC';
+    return db.prepare(sql).all().map(row => {
+      const fields = parsePbMap(Buffer.from(row.metadata || []));
+      const tsBuf = fields.get(1)?.[0];
+      const parts = tsBuf ? parsePbMap(tsBuf) : null;
+      const sec = parts?.has(1) ? parts.get(1)[0] : 0;
+      const nano = parts?.has(2) ? parts.get(2)[0] : 0;
+      const createdAtMs = sec > 0 ? Math.round(sec * 1000 + nano / 1e6) : 0;
+      let summary = '';
+      if (hasPayload && row.step_payload) {
+        const payload = parsePbMap(Buffer.from(row.step_payload));
+        const userInputBuf = payload.get(19)?.[0];
+        if (Buffer.isBuffer(userInputBuf)) {
+          const userInput = parsePbMap(userInputBuf);
+          const textBuf = userInput.get(2)?.[0];
+          if (Buffer.isBuffer(textBuf)) {
+            const raw = textBuf.toString('utf8').replace(/\r/g, '\n');
+            for (const part of raw.split('\n')) {
+              const line = part.replace(/\s+/g, ' ').trim();
+              if (line) {
+                summary = line.length > 64 ? line.slice(0, 63) + '…' : line;
+                break;
+              }
+            }
+          }
+        }
+      }
+      return { idx: row.idx, createdAtMs, summary };
+    });
   } finally {
     db.close();
   }

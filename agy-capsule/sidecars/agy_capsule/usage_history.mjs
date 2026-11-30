@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileStamp } from './sqlite_cache.mjs';
+import { sqlitePairStamp } from './sqlite_cache.mjs';
 
 const COUNTERS = ['uncached', 'cacheRead', 'cacheWrite', 'output'];
 const RECENT_WRITE_MS = 60_000;
@@ -70,17 +70,9 @@ export function summarizeUsage(requests) {
 }
 
 function pairStamp(path) {
-  const db = fileStamp(path);
-  if (!db || db.size === 0n) return null;
-  const wal = fileStamp(path + '-wal');
   // Opening a recently closed WAL DB plain read-only can leave an empty 0-byte -wal;
   // only a non-empty -wal holds frames that affect reads or the snapshot fingerprint.
-  const activeWal = wal && wal.size > 0n ? wal : null;
-  return {
-    key: db.key + '|' + (activeWal?.key || 'no-wal'),
-    hasWal: Boolean(activeWal),
-    mtimeMs: Math.max(db.mtimeMs, activeWal?.mtimeMs || 0),
-  };
+  return sqlitePairStamp(path, { ignoreEmptyWal: true });
 }
 
 // Usage over every conversation database on disk. A database is read again only after it

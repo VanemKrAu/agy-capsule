@@ -1,5 +1,6 @@
 // Deck injector: mounts a compact metrics strip into the Antigravity composer
 // footer (next to the model selector) via the local DevTools (CDP) endpoint.
+import { isConversationId } from './desktop_pet.mjs';
 import { readFileSync } from 'node:fs';
 import { loopbackFetch } from './loopback_fetch.mjs';
 import { join } from 'node:path';
@@ -9,6 +10,10 @@ import { readPickerState, resolveInheritedLabel, syncModelPicker } from './model
 import { AGENT_ENTRY_CSS, readAgentState, renderAgentEntry } from './agent_entry.mjs';
 import { createMotionThemes, motionThemes } from './motion_themes.mjs';
 import { EFFORT_BAR_CSS, effortEffects, mountEffortBar, mountOrchestratorSwitch } from './effort_bar.mjs';
+import { BUBBLE_COLOR_CSS, BUBBLE_COLOR_PRESETS, createBubbleColorRuntime } from './bubble_colors.mjs';
+import { TIMELINE_CSS, createTimelineRuntime } from './conversation_timeline.mjs';
+import { LAUNCH_PANEL_CSS, createLaunchPanelRuntime } from './launch_panel.mjs';
+import { INPUT_PET_CSS, PET_SPRITE_SVG, createInputPetRuntime } from './input_pet.mjs';
 import { createUpstreamEffort } from './effort_upstream.mjs';
 import { readCloudTrajectory } from './cloud_telemetry.mjs';
 import { createPresentation, getPresentationScript } from './ui.mjs';
@@ -213,8 +218,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       'margin-left: 6px',
       'margin-right: 6px',
       'font-size: 12.5px',
-      // Match the promo's Source Han faces, with local-only cross-platform fallbacks.
-      'font-family: "Source Han Sans CN", "思源黑体 CN", "Source Han Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", Arial, sans-serif',
+      // Match Noto Sans SC / Source Han Sans by default, with local-only cross-platform fallbacks.
+      'font-family: var(--agy-font-family, "Noto Sans SC", "Source Han Sans CN", "思源黑体 CN", "Source Han Sans SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", Arial, sans-serif)',
       'font-weight: 400',
       'font-variation-settings: normal',
       'font-variant-ligatures: normal',
@@ -232,7 +237,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         .dk-model-sub,
         .dk-model-tiers,
         .dk-model-tip {
-          font-family: "Google Sans Flex", "Google Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          font-family: "Google Sans Flex", "Google Sans", "Noto Sans SC", "Source Han Sans CN", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
           font-size: 12px; font-weight: 350; line-height: 16px;
           font-variation-settings: "ROND" 0, "slnt" 0, "wdth" 92;
           -webkit-font-smoothing: auto;
@@ -255,17 +260,34 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           color: var(--secondary-foreground, var(--foreground, #0a0a0c));
           outline: none;
         }
+        :host {
+          --dk-pop-shadow: 0 1px 0 color-mix(in srgb, var(--foreground, #fff) 8%, transparent) inset, 0 16px 36px -10px rgba(0, 0, 0, 0.28), 0 3px 10px -2px rgba(0, 0, 0, 0.16);
+          --dk-pop-anim: dk-pop-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        :host([data-panel-shadow="none"]) { --dk-pop-shadow: none; }
+        :host([data-panel-shadow="subtle"]) { --dk-pop-shadow: 0 4px 12px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06); }
+        :host([data-panel-animation="slow"]) { --dk-pop-anim: dk-pop-in 0.30s cubic-bezier(0.16, 1, 0.3, 1); }
+        :host([data-panel-animation="none"]) { --dk-pop-anim: none; }
+        @keyframes dk-pop-in {
+          from { opacity: 0; transform: translate3d(0, 6px, 0); }
+          to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
         .dk-model-options,
         .dk-model-sub,
         .dk-model-tiers,
         .dk-model-tip {
           position: fixed; inset: auto; margin: 0; padding: 4px;
           border-radius: 12px;
-          border: 1px solid color-mix(in srgb, var(--foreground, #fff) 9%, transparent);
+          border: 1px solid color-mix(in srgb, var(--foreground, #fff) 11%, transparent);
           background: var(--card, rgb(19, 19, 23));
-          backdrop-filter: blur(22px);
-          box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground, #fff) 8%, transparent) inset, 0 20px 44px -12px rgba(0, 0, 0, 0.38), 0 3px 10px -2px rgba(0, 0, 0, 0.28);
+          box-shadow: var(--dk-pop-shadow);
           color: var(--foreground, CanvasText);
+        }
+        .dk-model-options:popover-open,
+        .dk-model-sub:popover-open,
+        .dk-model-tiers:popover-open {
+          will-change: transform, opacity;
+          animation: var(--dk-pop-anim);
         }
         .dk-model-options {
           min-width: 148px; width: max-content; max-width: min(320px, calc(100vw - 12px));
@@ -412,7 +434,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip[data-context-tone="warning"] [data-k="pillCtx"] { color: #d4940a !important; }
         #deck-metrics-strip[data-context-tone="error"] [data-k="pillCtx"] { color: #e06c75 !important; }
         #deck-metrics-strip .dk-pill-cache { flex: none; font-variant-numeric: tabular-nums; }
-        #deck-metrics-strip .dk-pill-cache::before { content: '·'; margin-inline-end: 4px; }
+        #deck-metrics-strip .dk-pill-cache::before { content: '·'; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin-inline-end: 5px; }
         #deck-metrics-strip .dk-pill-cache[hidden],
         #deck-metrics-strip.dk-hide-cache-hit .dk-pill-cache { display: none; }
         #deck-metrics-strip .dk-speed { padding-left: 2px; font-variant-numeric: tabular-nums; }
@@ -499,19 +521,27 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           position: absolute;
           bottom: calc(100% + 8px);
           left: 0;
-          background: var(--card, rgba(20, 20, 22, 0.97));
-          backdrop-filter: blur(22px);
-          border: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+          background: var(--card, rgb(19, 19, 23));
+          border: 1px solid color-mix(in srgb, var(--foreground, #fff) 11%, transparent);
           border-radius: 10px;
           padding: var(--agy-pad-y, 10px) var(--agy-pad-x, 12px);
           max-width: var(--dk-pop-max-width, calc(100vw - 16px));
           overflow-wrap: anywhere;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.03);
+          box-shadow: var(--dk-pop-shadow);
           z-index: 999999;
           color: var(--muted-foreground, #8e8e93);
           font-size: 13.5px;
           line-height: 1.35;
           pointer-events: none;
+        }
+        #deck-metrics-strip .dk-grp:hover .dk-pop,
+        #deck-metrics-strip .dk-grp[data-pinned="true"] .dk-pop,
+        #deck-metrics-strip .dk-grp .dk-pop[popover]:popover-open {
+          will-change: transform, opacity;
+          animation: var(--dk-pop-anim);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          :host { --dk-pop-anim: none; }
         }
         #deck-metrics-strip .dk-grp:hover .dk-pop {
           display: block;
@@ -778,6 +808,19 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .dk-list { row-gap: var(--agy-row-gap); }
         #deck-metrics-strip .dk-cache-bar { padding-bottom: var(--agy-section-gap); margin-bottom: var(--agy-section-gap); }
         #deck-metrics-strip .dk-generation { margin-top: var(--agy-section-gap); padding-top: var(--agy-section-gap); }
+        #deck-metrics-strip .generation-avg-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: var(--agy-row-gap); font-size: 13.5px; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .generation-avg-row[hidden] { display: none; }
+        #deck-metrics-strip .generation-avg-row > span:last-child { color: color-mix(in srgb, var(--foreground, #18181b) 88%, transparent); font-weight: 500; font-variant-numeric: tabular-nums; }
+        #deck-metrics-strip .conv-usage-block { margin-top: var(--agy-section-gap); padding-top: var(--agy-section-gap); border-top: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.22)) 65%, transparent); font-size: 13.5px; }
+        #deck-metrics-strip .conv-usage-block[hidden] { display: none; }
+        #deck-metrics-strip .conv-usage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+        #deck-metrics-strip .conv-usage-label { color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .conv-usage-total { font-weight: 500; font-variant-numeric: tabular-nums; }
+        #deck-metrics-strip .conv-usage-bar { display: flex; gap: 1px; height: 4px; border-radius: 99px; overflow: hidden; background: rgba(142,142,147,.18); }
+        #deck-metrics-strip .cu-seg { height: 100%; }
+        #deck-metrics-strip .cu-read { background: #93c5fd; }
+        #deck-metrics-strip .cu-uncached { background: #1d4ed8; }
+        #deck-metrics-strip .cu-out { background: #e86a24; }
         #deck-metrics-strip [data-generation-block]:not([hidden]) + [data-turn-metrics-block] { border-top: 0; padding-top: 0; margin-top: var(--agy-section-gap); }
         #deck-metrics-strip .generation-heading { margin-bottom: var(--agy-row-gap); }
         #deck-metrics-strip .dk-q-group { margin: 0; }
@@ -871,6 +914,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
             ${presentation.generationMarkup()}
           </div>
           ${presentation.turnMetricsMarkup('dk-generation')}
+          ${presentation.conversationUsageMarkup()}
           </div>
         </div>
       </div>
@@ -1137,8 +1181,10 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     root.querySelector('[data-el="rowCacheHit"]').title = presentation.cacheTooltip(d.cache, labels, Date.now(), d.prefs);
   };
   root._refreshCacheTooltip();
-  presentation.renderGeneration(root.querySelector('.dk-ctx-pop'), d.generation, labels, d.prefs);
+  const ctxPop = root.querySelector('.dk-ctx-pop');
+  presentation.renderGeneration(ctxPop, d.generation, labels, d.prefs, { avgTps: d.avgTps, tpsStdDev: d.tpsStdDev, measuredRequests: d.measuredSpeedRequests });
   presentation.renderTurnMetrics(root, d.turnMetrics, labels, d.prefs);
+  presentation.renderConversationUsage(ctxPop, d.conversationUsage, labels, d.prefs);
   // A child can execute again without changing either the URL or transcript.
   // Activity and the last completed request's speed are independent signals.
   const turnKey = location.pathname + ':' + ((childAnchor && !sideFooter ? d.turnSpeed?.executionId : d.turnSpeed?.userStepIndex) ?? 'none');
@@ -1179,7 +1225,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   setK('pillCtx', childTurnOnly ? labels.turnLabel : d.pillCtx);
   setK('pillCacheHitPct', d.valCacheHit);
   setK('usedPctText', d.pillCtx);
-  setK('usedFrac', d.usedFrac);
+  setK('usedFrac', presentation.compactionPrefix(d.compactionCount, labels, d.prefs) + d.usedFrac);
   setK('valCacheHit', d.valCacheHit);
   setK('valCacheHitK', d.valCacheHitK || '');
   setK('valTurn0K', d.valTurn0K);
@@ -1601,6 +1647,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     quotaPop.innerHTML = d.quotaHtml;
   }
   presentation.apply(root, d.prefs);
+  host.dataset.panelShadow = root.dataset.panelShadow || 'rich';
+  host.dataset.panelAnimation = root.dataset.panelAnimation || 'fast';
   if (!childAnchor || sideFooter) applyModelQuota();
 
   root._fitPanelHeights = () => {
@@ -1672,6 +1720,11 @@ function toView(d) {
     prefs: d.prefs || { language: 'en' },
     requestTimingAvailable: d.requestTimingAvailable !== false,
     generation: d.requestTimingAvailable === false ? null : (d.generation || null),
+    avgTps: d.avgTps ?? null,
+    tpsStdDev: d.tpsStdDev ?? null,
+    measuredSpeedRequests: d.measuredSpeedRequests || 0,
+    compactionCount: d.compactionCount || 0,
+    conversationUsage: d.conversationUsage || null,
     turnSpeed: d.turnSpeed || null,
     turnQueue: d.turnQueue || null,
     turnMetrics: d.turnMetrics || null,
@@ -1780,6 +1833,10 @@ function installRuntime(owner, hash) {
   const quotas = createQuotaSnapshot();
   let nextQuotaRead = 0, readingQuota = false;
   let disposed = false;
+  const bubbleColors = createBubbleColorRuntime(BUBBLE_COLOR_PRESETS, BUBBLE_COLOR_CSS);
+  const timeline = createTimelineRuntime(TIMELINE_CSS);
+  const launchPanel = createLaunchPanelRuntime(LAUNCH_PANEL_CSS, findMainFooters);
+  const inputPet = createInputPetRuntime(INPUT_PET_CSS, PET_SPRITE_SVG);
   const children = new Map();
   const childHosts = new Map();
   const removeMain = (footer, entry) => {
@@ -1905,6 +1962,10 @@ function installRuntime(owner, hash) {
       }
     }
     const sideIds = [...anchors].filter(([el]) => el.matches('[data-testid="side-question-tab-composer"]')).map(([, id]) => id);
+    if (render) bubbleColors.sync();
+    if (render) { try { timeline.sync(); } catch {} }
+    if (render) { try { launchPanel.sync(detected); } catch {} }
+    if (render) { try { inputPet.sync(primaryEntry); } catch {} }
     return { primaryEntry, panes: [...mainHosts.values()], ids, sideIds, hasKnownChildAnchor: [...anchors.keys()].some(el => el.matches('[data-testid="subagent-tab-composer"], [data-testid="side-question-tab-composer"]')) };
   };
   const readPaneMeta = entry => {
@@ -1944,10 +2005,15 @@ function installRuntime(owner, hash) {
         : { modelConversationId: null, modelFamilies: null, contextEstimate: null };
       let effortSync = null;
       try { effortSync = effortEffects().readPendingPatch(); } catch {}
+      let bubbleColorSync = null;
+      try { bubbleColorSync = bubbleColors.readPendingPatches(); } catch {}
       return { owner, hash, path: location.pathname, hasFooter: !!primaryEntry,
         modelConversationId: primaryMeta.modelConversationId,
         modelFamilies: primaryMeta.modelFamilies,
         effortSync,
+        bubbleColorSync,
+        launch: launchPanel.state(),
+        pet: inputPet.state(),
         contextEstimate: primaryMeta.contextEstimate,
         ...(opts?.includeQuota && { quotaSnapshot: quotas.read() }),
         conversationId: primaryEntry?.conversationId || '',
@@ -1960,6 +2026,39 @@ function installRuntime(owner, hash) {
       if (caller !== owner || disposed) return false;
       try { effortEffects().ackPendingPatch(rev); } catch {}
       return true;
+    },
+    ackBubbleColorSync(caller, rev) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { bubbleColors.ackPendingPatches(rev); } catch {}
+      return true;
+    },
+    applyBubbleColors(convId, colorObj, caller, defaultColor) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { bubbleColors.applyServerColors(convId, colorObj, defaultColor); } catch {}
+      return true;
+    },
+    applyTimeline(convId, turns, enabled, accentHex, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { timeline.applyServerTimeline(convId, turns, enabled, accentHex); } catch {}
+      return true;
+    },
+    applyInputPet(view, images, sig, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { inputPet.apply(view, images, sig); sync(true); return true; } catch { return false; }
+    },
+    applyLaunchPanel(view, sig, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { return launchPanel.apply(view, sig); } catch { return false; }
+    },
+    applyLaunchWallpaper(key, url, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { return launchPanel.applyWallpaper(key, url); } catch { return false; }
     },
     readCloudTelemetry(caller, path, convId) {
       if (caller < owner) return 'superseded';
@@ -1997,6 +2096,10 @@ function installRuntime(owner, hash) {
       if (disposed) return;
       disposed = true;
       clearInterval(timer);
+      bubbleColors.dispose();
+      timeline.dispose();
+      launchPanel.dispose();
+      inputPet.dispose();
       for (const [footer, entry] of [...mainHosts]) removeMain(footer, entry);
       for (const [anchor, entry] of [...childHosts]) removeChild(anchor, entry);
       if (globalThis.__agyCapsuleDeck === api) {
@@ -2011,8 +2114,8 @@ function installRuntime(owner, hash) {
 }
 
 export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling) {
-  const functions = [toView, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, syncModelPicker, readCloudTrajectory, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
-  const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};`;
+  const functions = [toView, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
+  const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
   const code = `(()=>{const INSTANCE_TS=${Number(owner)};if(globalThis.__agyCapsuleDeck?.owner>INSTANCE_TS)return 'superseded';${source}\nconst {escapeHtml,appearance,cacheView,contextBreakdown,quotaView,quotaStaleNote,makeRingSvg}=globalThis.__agyCapsulePresentation;\nreturn installRuntime(INSTANCE_TS,${JSON.stringify(hash)});})()`;
@@ -2163,6 +2266,38 @@ export function startDeckInjector(inspect, options = {}) {
       return cachedPages;
     } catch (error) { discovery = 'unreachable'; logOnce('CDP list failed: ' + error.message); return []; }
   };
+  const openConversation = async (id, anchor) => {
+    if (stopped || !isConversationId(id)) return false;
+    const entries = [...sockets.values()].filter(entry => entry.lastPath && entry.context && !entry.closed);
+    const onChat = (entry, conversationId) => entry.lastPath.endsWith('/c/' + conversationId);
+    const entry = entries.find(item => onChat(item, id)) || entries.find(item => anchor && onChat(item, anchor)) ||
+      (entries.length === 1 ? entries[0] : null);
+    if (!entry) return false;
+    const context = entry.context;
+    const path = await evaluate(entry, context, 'location.pathname');
+    if (path !== entry.lastPath || context !== entry.context) return false;
+    const route = path.match(/^(.*\/c\/)[a-f\d-]{36}$/i)?.[1] ?? (path === '/' ? '/c/' : null);
+    if (!route) return false;
+
+    // Some Electron builds expose native window bounds through CDP. Restore a
+    // minimized window when available, and ask the verified composer to focus.
+    const window = await command(entry, 'Browser.getWindowForTarget', {});
+    if (window?.bounds?.windowState === 'minimized') {
+      await command(entry, 'Browser.setWindowBounds', { windowId: window.windowId, bounds: { windowState: 'normal' } });
+    }
+    if (stopped || context !== entry.context) return false;
+    const destination = route + id;
+    const url = new URL(destination, entry.origin);
+    if (url.origin !== entry.origin || url.pathname !== destination) return false;
+    const activation = await command(entry, 'Page.bringToFront', {});
+    if (stopped || !activation || context !== entry.context) return false;
+    if (path === destination) return true;
+    return await evaluate(entry, context, `(() => {
+      if (location.origin !== ${JSON.stringify(entry.origin)} || location.pathname !== ${JSON.stringify(path)}) return false;
+      location.assign(${JSON.stringify(url.href)});
+      return true;
+    })()`) === true;
+  };
   const stop = async () => {
     if (stopped) return;
     stopped = true;
@@ -2208,6 +2343,8 @@ export function startDeckInjector(inspect, options = {}) {
           }
           if (state === 'superseded') return await supersede();
           if (state?.owner !== owner || !state.path) { failed++; continue; }
+          // The desktop pet opens chats in the page whose current path it last saw.
+          entry.lastPath = state.path;
           if (options.onMounted && state.hasFooter && state.loadedMain && !mounted) {
             mounted = await run(`!!document.getElementById('agy-capsule-host')?.shadowRoot?.querySelector('[data-el="grpCtx"] button')?.getClientRects().length`) === true;
           }
@@ -2215,6 +2352,12 @@ export function startDeckInjector(inspect, options = {}) {
           if (state.effortSync?.patch && typeof state.effortSync.patch === 'object') {
             try { options.onEffortSettingsPatch?.(state.effortSync.patch); } catch {}
             const acked = await run(`globalThis.__agyCapsuleDeck?.ackEffortSync(${owner},${Number(state.effortSync.rev) || 0})??false`);
+            if (acked === 'superseded') return await supersede();
+            if (stopped) break;
+          }
+          if (state.bubbleColorSync?.patches?.length) {
+            try { options.onBubbleColorPatch?.(state.bubbleColorSync.patches); } catch {}
+            const acked = await run(`globalThis.__agyCapsuleDeck?.ackBubbleColorSync(${owner},${Number(state.bubbleColorSync.rev) || 0})??false`);
             if (acked === 'superseded') return await supersede();
             if (stopped) break;
           }
@@ -2236,6 +2379,28 @@ export function startDeckInjector(inspect, options = {}) {
           const cloudRead = new Set();
           for (const pane of panes) {
             const mainId = pane.conversationId || '';
+            if (mainId && options.readBubbleColors) {
+              const colorMap = options.readBubbleColors(mainId) || {};
+              const defaultColor = options.readDefaultBubbleColor?.() || 'none';
+              const colorJson = JSON.stringify({ colorMap, defaultColor });
+              const colorCache = entry.lastBubbleColors ??= new Map();
+              if (colorCache.get(mainId) !== colorJson) {
+                const pushed = await run(`globalThis.__agyCapsuleDeck?.applyBubbleColors(${JSON.stringify(mainId)},${JSON.stringify(colorMap)},${owner},${JSON.stringify(defaultColor)})??false`);
+                if (pushed === 'superseded') return await supersede();
+                if (pushed) colorCache.set(mainId, colorJson);
+              }
+            }
+            if (options.readTimeline) {
+              const tl = options.readTimeline(mainId) || { enabled: false, accentHex: '#3b82f6', turns: [] };
+              const tlKey = mainId || '__none__';
+              const tlJson = JSON.stringify(tl);
+              const tlCache = entry.lastTimeline ??= new Map();
+              if (tlCache.get(tlKey) !== tlJson) {
+                const pushed = await run(`globalThis.__agyCapsuleDeck?.applyTimeline(${JSON.stringify(mainId)},${JSON.stringify(tl.turns || [])},${Boolean(tl.enabled)},${JSON.stringify(tl.accentHex || '#3b82f6')},${owner})??false`);
+                if (pushed === 'superseded') return await supersede();
+                if (pushed) tlCache.set(tlKey, tlJson);
+              }
+            }
             if (mainId && pane.modelConversationId === mainId && Array.isArray(pane.modelFamilies) && pane.modelFamilies.length > 0) {
               nextModels.set(mainId, pane.modelFamilies);
             }
@@ -2268,6 +2433,30 @@ export function startDeckInjector(inspect, options = {}) {
             }
           }
           if (contextInvalidated) continue;
+          // Sent while any conversation is open too, so the panel is ready the moment New Conversation opens.
+          if (options.readInputPet) {
+            const pet = await Promise.resolve().then(() => options.readInputPet()).catch(() => null);
+            if (stopped) break;
+            const sig = pet?.sig || '';
+            if ((state.pet?.sig || '') !== sig) {
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyInputPet(${JSON.stringify(pet?.view ?? null)},${JSON.stringify(pet?.images ?? {})},${JSON.stringify(sig)},${owner})??false`);
+              if (applied === 'superseded') return await supersede();
+            }
+          }
+          if (options.readLaunchPanel) {
+            const launch = await Promise.resolve().then(() => options.readLaunchPanel()).catch(() => null);
+            if (stopped) break;
+            const sig = launch?.sig || '';
+            if ((state.launch?.sig || '') !== sig) {
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyLaunchPanel(${JSON.stringify(launch?.view ?? null)},${JSON.stringify(sig)},${owner})??false`);
+              if (applied === 'superseded') return await supersede();
+            }
+            const wallpaperKey = launch?.wallpaper?.key || '';
+            if (launch && (state.launch?.wallpaperKey || '') !== wallpaperKey) {
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyLaunchWallpaper(${JSON.stringify(wallpaperKey)},${JSON.stringify(launch.wallpaper?.dataUrl || '')},${owner})??false`);
+              if (applied === 'superseded') return await supersede();
+            }
+          }
           const childPayloads = entry.lastChildPayloads ??= new Map();
           const loaded = new Set(state.loadedSubagentIds);
           let hasChild = state.hasKnownChildAnchor === true;
@@ -2315,6 +2504,6 @@ export function startDeckInjector(inspect, options = {}) {
   };
   const timer = setInterval(tick, INTERVAL_MS);
   console.log('[deck] injector started, port file:', options.portFile || PORT_FILE);
-  return { tick, stop, status: () => cdpState, models: conversationId => availableModels.get(conversationId) ?? [],
+  return { tick, stop, openConversation, status: () => cdpState, models: conversationId => availableModels.get(conversationId) ?? [],
     contextEstimate: conversationId => availableEstimates.get(conversationId) ?? null };
 }

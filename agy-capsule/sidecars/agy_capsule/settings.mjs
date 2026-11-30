@@ -2,12 +2,16 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'no
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-export const DEFAULT_SETTINGS = Object.freeze({ language: 'en', settingsLanguage: 'zh-CN', panelLayout: 'natural', density: 'compact', quotaIndicator: 'ring', cacheIndicator: 'icon', labelCase: 'lowercase', resetFormat: 'compact', contextLayout: 'columns', turnLayout: 'columns', contextMarker: 'square', turnMarker: 'square', showContextBreakdown: true, showContextHistory: true, columnLabel: true, columnValue: true, columnPercent: false, columnOrder: 'label,value,percent', highlightActiveModel: false, modelEffortPicker: false, showEffortBar: false, hideModelTags: false, hideDefaultEffort: false, customizeModelList: false, hiddenModels: Object.freeze([]), hideUnavailableQuota: true, showCacheHitInFooter: false, showCacheWarnings: true, cacheWarnMin: 3, cacheColdMin: 4, showContextWarnings: true, showRequestErrors: true, notifyCdpRestart: true, showSideChatCapsules: false, notifyUpdates: true, showSpeed: true, speedAnimation: false, showRequestMetrics: true, showTurnMetrics: false, showQueueWarnings: true, queueWarnSec: 30, showUsageActivity: false, showModelUsage: false, effortMotion: 'fast', effortTicks: 'highlight', showModelDots: true, effortTheme: 'auto', geminiTheme: 'physical', claudeTheme: 'matrix', codexTheme: 'nebula', orchestratorMode: 'follow', orchestrator3dStyle: 'helix', orchestratorIcon: 'prism' });
+export const DEFAULT_SETTINGS = Object.freeze({ language: 'en', settingsLanguage: 'zh-CN', fontFamily: 'sourceHan', customLatinFont: '', customCjkFont: '', panelLayout: 'natural', density: 'compact', panelAnimation: 'fast', panelShadow: 'rich', hoverModelMenu: false, quotaIndicator: 'ring', cacheIndicator: 'icon', labelCase: 'lowercase', resetFormat: 'compact', contextLayout: 'columns', turnLayout: 'columns', contextMarker: 'square', turnMarker: 'square', showContextBreakdown: true, showContextHistory: true, columnLabel: true, columnValue: true, columnPercent: false, columnOrder: 'label,value,percent', highlightActiveModel: false, modelEffortPicker: false, showEffortBar: false, hideModelTags: false, hideDefaultEffort: false, customizeModelList: false, hiddenModels: Object.freeze([]), hideUnavailableQuota: true, showCacheHitInFooter: false, cacheHitDecimal: false, showCacheWarnings: true, cacheWarnMin: 3, cacheColdMin: 4, showContextWarnings: true, contextWarnPct: 75, contextCriticalPct: 90, showRequestErrors: true, notifyCdpRestart: true, showSideChatCapsules: false, showTimeline: true, notifyUpdates: true, showSpeed: true, speedAnimation: false, showRequestMetrics: true, showAvgTps: false, showTurnMetrics: false, showCompactionCount: false, showConversationUsage: false, showQueueWarnings: true, queueWarnSec: 30, showUsageActivity: false, showModelUsage: false, themeColor: 'blue', customBubbleColorEnabled: false, effortMotion: 'fast', effortTicks: 'highlight', showModelDots: true, effortTheme: 'auto', geminiTheme: 'physical', claudeTheme: 'matrix', codexTheme: 'nebula', orchestratorMode: 'follow', orchestrator3dStyle: 'helix', orchestratorIcon: 'prism', launchPanel: false, launchLayout: 'auto', launchWallpaper: 'none', launchShowQuota: true, launchShowUsage: true, launchShowHeatmap: true, launchShowModels: true, launchPanelWidth: 780, launchPanelHeight: 0, launchImageWidth: 40, launchFocusY: 20, launchGreeting: '', inputPet: false, inputPetKind: 'sprite', inputPetSize: 64, inputPetImages: Object.freeze([]), showDesktopPet: false });
 const choices = {
   language: ['en', 'zh-CN', 'zh-TW'],
   settingsLanguage: ['en', 'zh-CN', 'zh-TW'],
+  fontFamily: ['sourceHan', 'googleSans', 'system', 'custom'],
   panelLayout: ['natural', 'matched'],
   density: ['compact', 'standard', 'spacious'],
+  panelAnimation: ['none', 'slow', 'fast'],
+  panelShadow: ['none', 'subtle', 'rich'],
+  hoverModelMenu: [true, false],
   quotaIndicator: ['ring', 'bar'],
   cacheIndicator: ['icon', 'ring', 'bar'],
   labelCase: ['lowercase', 'titlecase'],
@@ -30,19 +34,27 @@ const choices = {
   highlightActiveModel: [true, false],
   hideUnavailableQuota: [true, false],
   showCacheHitInFooter: [true, false],
+  cacheHitDecimal: [true, false],
   showCacheWarnings: [true, false],
   showContextWarnings: [true, false],
   showRequestErrors: [true, false],
   notifyCdpRestart: [true, false],
   showSideChatCapsules: [true, false],
+  showTimeline: [true, false],
+  showDesktopPet: [true, false],
   notifyUpdates: [true, false],
   showSpeed: [true, false],
   speedAnimation: [true, false],
   showRequestMetrics: [true, false],
+  showAvgTps: [true, false],
   showTurnMetrics: [true, false],
+  showCompactionCount: [true, false],
+  showConversationUsage: [true, false],
   showQueueWarnings: [true, false],
   showUsageActivity: [true, false],
   showModelUsage: [true, false],
+  themeColor: ['blue', 'green', 'amber', 'rose', 'violet', 'teal'],
+  customBubbleColorEnabled: [true, false],
   effortMotion: ['fast', 'full'],
   effortTicks: ['highlight', 'dim', 'hidden'],
   showModelDots: [true, false],
@@ -53,12 +65,37 @@ const choices = {
   orchestratorMode: ['follow', 'dock', 'custom3d'],
   orchestrator3dStyle: ['chamber', 'helix', 'orbital', 'c-matrix', 'c-louver', 'c-spark', 'nebula', 'beam', 'orb'],
   orchestratorIcon: ['prism', 'gravity', 'semicircle', 'none'],
+  launchPanel: [true, false],
+  launchLayout: ['auto', 'side', 'stacked'],
+  launchWallpaper: ['none', 'custom'],
+  launchShowQuota: [true, false],
+  launchShowUsage: [true, false],
+  launchShowHeatmap: [true, false],
+  launchShowModels: [true, false],
+  inputPet: [true, false],
+  inputPetKind: ['sprite', 'custom'],
 };
 const numericRanges = {
   cacheWarnMin: [1, 998],
   cacheColdMin: [2, 999],
+  contextWarnPct: [1, 98],
+  contextCriticalPct: [2, 99],
   queueWarnSec: [1, 999],
+  launchPanelWidth: [560, 960],
+  launchPanelHeight: [0, 640],
+  launchImageWidth: [28, 52],
+  launchFocusY: [0, 100],
+  inputPetSize: [40, 112],
 };
+
+// Shown as text on the launch panel; lines are separated by "|".
+function cleanGreeting(value) {
+  return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+}
+
+function cleanFontString(value) {
+  return String(value).replace(/[;{}\r\n]/g, '').trim().slice(0, 120);
+}
 
 export function validateSettings(raw) {
   const validChoices = Object.entries(choices)
@@ -67,10 +104,17 @@ export function validateSettings(raw) {
   const validNumbers = Object.entries(numericRanges)
     .filter(([key, [min, max]]) => typeof raw?.[key] === 'number' && Number.isInteger(raw[key]) && raw[key] >= min && raw[key] <= max)
     .map(([key]) => [key, raw[key]]);
+  const validStrings = ['customLatinFont', 'customCjkFont']
+    .filter(key => typeof raw?.[key] === 'string')
+    .map(key => [key, cleanFontString(raw[key])]);
+  if (typeof raw?.launchGreeting === 'string') validStrings.push(['launchGreeting', cleanGreeting(raw.launchGreeting)]);
   const validLists = Array.isArray(raw?.hiddenModels)
     ? [['hiddenModels', [...new Set(raw.hiddenModels.filter(item => typeof item === 'string' && item.trim()).map(item => item.trim()))].slice(0, 200)]]
     : [];
-  return Object.fromEntries([...validChoices, ...validNumbers, ...validLists]);
+  if (Array.isArray(raw?.inputPetImages)) {
+    validLists.push(['inputPetImages', ['idle', 'running', 'done', 'failed', 'sleeping'].filter(state => raw.inputPetImages.includes(state))]);
+  }
+  return Object.fromEntries([...validChoices, ...validNumbers, ...validStrings, ...validLists]);
 }
 
 export function normalizeSettings(raw = {}) {
@@ -80,15 +124,23 @@ export function normalizeSettings(raw = {}) {
   const migrated = typeof raw?.showRequestMetrics === 'boolean' ? {}
     : hasLegacyReq ? { showRequestMetrics: legacyReqKeys.some(key => raw?.[key] === true) }
     : typeof raw?.showGenerationDetails === 'boolean' ? { showRequestMetrics: raw.showGenerationDetails } : {};
+  const legacyCustomFont = typeof raw?.customFont === 'string' && !('customLatinFont' in valid) && !('customCjkFont' in valid)
+    ? { customLatinFont: cleanFontString(raw.customFont) }
+    : {};
   // Read old style-only settings once without restoring a selectable preset.
   const legacyStyle = raw?.panelStyle === 'modern' ? { density: 'standard', quotaIndicator: 'bar' } : {};
-  const next = { ...DEFAULT_SETTINGS, ...legacyStyle, ...migrated, ...valid };
+  const next = { ...DEFAULT_SETTINGS, ...legacyStyle, ...migrated, ...legacyCustomFont, ...valid };
   if (next.cacheColdMin <= next.cacheWarnMin) {
     if (next.cacheWarnMin < 999) next.cacheColdMin = next.cacheWarnMin + 1;
     else next.cacheWarnMin = next.cacheColdMin - 1;
   }
+  if (next.contextCriticalPct <= next.contextWarnPct) {
+    if (next.contextWarnPct < 99) next.contextCriticalPct = next.contextWarnPct + 1;
+    else next.contextWarnPct = next.contextCriticalPct - 1;
+  }
   if (next.showSpeed === false) next.speedAnimation = false;
   next.hiddenModels = [...(next.hiddenModels || [])];
+  next.inputPetImages = [...(next.inputPetImages || [])];
   return next;
 }
 
@@ -110,7 +162,7 @@ export function createSettingsStore(filePath = join(homedir(), '.gemini', 'confi
         lastStat = '';
       }
     }
-    return { ...cached, hiddenModels: [...(cached.hiddenModels || [])] };
+    return { ...cached, hiddenModels: [...(cached.hiddenModels || [])], inputPetImages: [...(cached.inputPetImages || [])] };
   }
   function update(patch) {
     const current = read();
@@ -119,6 +171,11 @@ export function createSettingsStore(filePath = join(homedir(), '.gemini', 'confi
       valid.cacheWarnMin = Math.max(1, valid.cacheColdMin - 1);
     } else if ('cacheWarnMin' in valid && !('cacheColdMin' in valid) && valid.cacheWarnMin >= current.cacheColdMin) {
       valid.cacheColdMin = Math.min(999, valid.cacheWarnMin + 1);
+    }
+    if ('contextCriticalPct' in valid && !('contextWarnPct' in valid) && valid.contextCriticalPct <= current.contextWarnPct) {
+      valid.contextWarnPct = Math.max(1, valid.contextCriticalPct - 1);
+    } else if ('contextWarnPct' in valid && !('contextCriticalPct' in valid) && valid.contextWarnPct >= current.contextCriticalPct) {
+      valid.contextCriticalPct = Math.min(99, valid.contextWarnPct + 1);
     }
     const next = normalizeSettings({ ...current, ...valid });
     mkdirSync(dirname(filePath), { recursive: true });

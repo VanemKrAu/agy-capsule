@@ -227,7 +227,10 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   assert.doesNotMatch(UI_HTML, /setting-show-steps|data-generation-row="steps"|data-settings-scope="compaction"/);
   assert.ok(!UI_HTML.includes('data-i18n="previewKeepZero"'));
   assert.ok(!UI_HTML.includes('pv-err-pop'));
+  const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
+  if (process.platform !== 'win32') assert.equal(petCard, false);
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
+    if (key === 'showDesktopPet' && !petCard) continue;
     if (key === 'codexTheme') continue; // Codex's Orchestrator follow style is only configurable from the right-click menu.
     assert.ok(['data-setting-card', 'data-pick-setting', 'data-toggle-setting', 'data-order-setting', 'data-input-setting'].some(attr => UI_HTML.includes(`${attr}="${key}"`)), `missing setting item for ${key}`);
   }
@@ -237,19 +240,22 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
     'showCacheWarnings should be placed above showContextWarnings'
   );
   assert.ok(
-    settingsHtml.indexOf('data-settings-scope="features"') < settingsHtml.indexOf('data-setting-card="highlightActiveModel"') &&
-    settingsHtml.indexOf('data-setting-card="highlightActiveModel"') < settingsHtml.indexOf('data-setting-card="hideUnavailableQuota"') &&
-    settingsHtml.indexOf('data-setting-card="hideUnavailableQuota"') < settingsHtml.indexOf('data-setting-card="showCacheWarnings"') &&
+    settingsHtml.indexOf('data-settings-scope="appearance"') < settingsHtml.indexOf('data-setting-card="themeColor"') &&
+    settingsHtml.indexOf('data-settings-scope="session"') < settingsHtml.indexOf('data-setting-card="cacheIndicator"') &&
+    settingsHtml.indexOf('data-setting-card="cacheIndicator"') < settingsHtml.indexOf('data-setting-card="showCacheWarnings"') &&
     settingsHtml.indexOf('data-setting-card="showSpeed"') < settingsHtml.indexOf('data-setting-card="speedAnimation"') &&
-    settingsHtml.indexOf('data-setting-card="showRequestMetrics"') < settingsHtml.indexOf('data-setting-card="showTurnMetrics"'),
-    'settings should group feature toggles under one Features section cleanly'
+    settingsHtml.indexOf('data-setting-card="showRequestMetrics"') < settingsHtml.indexOf('data-setting-card="showTurnMetrics"') &&
+    settingsHtml.indexOf('data-settings-scope="quota"') < settingsHtml.indexOf('data-setting-card="quotaIndicator"') &&
+    settingsHtml.indexOf('data-setting-card="hideUnavailableQuota"') < settingsHtml.indexOf('data-setting-card="highlightActiveModel"') &&
+    settingsHtml.indexOf('data-settings-scope="alert"') < settingsHtml.indexOf('data-setting-card="showRequestErrors"') &&
+    settingsHtml.indexOf('data-settings-scope="chat"') < settingsHtml.indexOf('data-setting-card="customBubbleColorEnabled"'),
+    'settings should group controls into global appearance, session, quota, alert, usage and chat sections'
   );
-  assert.ok(!UI_HTML.includes('data-settings-scope="quota"') && !UI_HTML.includes('data-settings-scope="context"'));
-  assert.ok(!UI_HTML.includes('data-settings-scope="request"') && !UI_HTML.includes('data-settings-scope="turn"'));
+  assert.ok(!UI_HTML.includes('data-settings-scope="context"') && !UI_HTML.includes('data-settings-scope="request"') && !UI_HTML.includes('data-settings-scope="turn"'));
   assert.ok(UI_HTML.includes('id="help-language-scope"') && UI_HTML.includes('id="help-notify-cdp-restart"') && UI_HTML.includes('id="help-speed-pair"') && UI_HTML.includes('id="help-request-metrics"') && UI_HTML.includes('id="help-turn-metrics"') && UI_HTML.includes('id="help-usage-scope"'));
   assert.ok(!UI_HTML.includes('class="settings-note"'));
   assert.match(settingsHtml, /data-setting-card="language"[\s\S]*?class="setting-help-dot"[\s\S]*?id="help-language-scope"[^>]*data-i18n="languageScopeNote"/);
-  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, 9, 'includes the native model capsule help dot');
+  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 14 : 13, 'includes the native model capsule, bubble color, timeline, launch panel and input pet help dots');
   assert.ok(UI_HTML.includes('data-preview-group="turn"') && !UI_HTML.includes('data-preview-group="request"'));
   assert.equal(ui.dictionaries.en.showRequestMetrics, 'Last request');
   assert.equal(ui.dictionaries.en.turnMetrics, 'Last turn');
@@ -283,7 +289,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   }
   assert.ok(
     settingsHtml.indexOf('data-i18n="appearanceSection"') < settingsHtml.indexOf('data-setting-card="labelCase"') &&
-    settingsHtml.indexOf('data-setting-card="labelCase"') < settingsHtml.indexOf('data-settings-scope="features"'),
+    settingsHtml.indexOf('data-setting-card="labelCase"') < settingsHtml.indexOf('data-settings-scope="session"'),
     'labelCase should be under Appearance settings'
   );
   for (const [, key] of UI_HTML.matchAll(/data-(?:stats-)?i18n="([^"]+)"/g)) {
@@ -392,7 +398,7 @@ test('context breakdown and turn metrics each switch between columns and rows, w
   assert.ok(UI_HTML.indexOf('data-preview-group="context"') > contextCard);
   for (const [card, keys] of [['showContextBreakdown', ['contextLayout', 'contextMarker', 'columnLabel', 'columnValue', 'columnPercent']], ['showTurnMetrics', ['turnLayout', 'turnMarker']]]) {
     const start = UI_HTML.indexOf(`data-setting-card="${card}" data-layout-key=`);
-    const end = card === 'showContextBreakdown' ? UI_HTML.indexOf('id="setting-show-request-metrics"') : UI_HTML.indexOf('class="pv-detail-pop"', start);
+    const end = card === 'showContextBreakdown' ? UI_HTML.indexOf('id="setting-show-request-metrics"') : UI_HTML.indexOf('data-settings-scope="quota"', start);
     const block = UI_HTML.slice(start, end > 0 ? end : undefined);
     for (const key of keys) assert.ok(block.includes(`data-pick-setting="${key}"`) || block.includes(`data-toggle-setting="${key}"`), `${key} inside ${card}`);
   }
@@ -404,7 +410,7 @@ test('context breakdown and turn metrics each switch between columns and rows, w
   assert.doesNotMatch(UI_HTML + deck, /rowMarker|row-marker/);
   assert.match(UI_HTML, /data-pick-value="columns" data-pick-label="layoutColumns"><span class="seg-ico seg-ico-cols"/);
   assert.match(UI_HTML, /\.setting-seg \{[^}]*border-radius: 6px;/);
-  assert.match(UI_HTML, /\.setting-seg-opt\[data-active="true"\] \{[^}]*color: #4ea84e; \}/);
+  assert.match(UI_HTML, /\.setting-seg-opt\[data-active="true"\] \{[^}]*color: var\(--agy-theme-accent, #3b82f6\); \}/);
   assert.doesNotMatch(UI_HTML, /setting-chip|setting-opts-sub/);
 });
 
@@ -448,7 +454,8 @@ test('failure panel shares matched height and quota-style placement; countdown s
 
 test('help dots, disabled option controls, turn preview short labels, and convId validation stay consistent', async () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
-  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, 9);
+  const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
+  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 14 : 13);
   assert.doesNotMatch(settingsHtml, /<button[^>]*setting-help-dot/);
   assert.doesNotMatch(UI_HTML, /\.setting-help-dot\s*\{[^}]*margin-left:\s*auto/);
   assert.match(UI_HTML, /\.metric-setting > \.setting-head \{ justify-content: flex-start; \}/);
@@ -544,9 +551,9 @@ test('cache warning thresholds, cache indicator (icon/ring/bar) and queue warnin
   assert.equal(view.cacheIconSvg, '');
 
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
-  assert.ok(settingsHtml.indexOf('data-setting-card="quotaIndicator"') < settingsHtml.indexOf('data-setting-card="cacheIndicator"'));
-  assert.ok(settingsHtml.indexOf('data-setting-card="cacheIndicator"') < settingsHtml.indexOf('data-settings-scope="features"'));
-  assert.ok(settingsHtml.indexOf('data-preview-group="turn"') < settingsHtml.indexOf('data-setting-card="showQueueWarnings"'), 'queue warning card should sit at the end of settings');
+  assert.ok(settingsHtml.indexOf('data-setting-card="cacheIndicator"') < settingsHtml.indexOf('data-settings-scope="quota"'));
+  assert.ok(settingsHtml.indexOf('data-settings-scope="quota"') < settingsHtml.indexOf('data-setting-card="quotaIndicator"'));
+  assert.ok(settingsHtml.indexOf('data-preview-group="turn"') < settingsHtml.indexOf('data-setting-card="showQueueWarnings"'), 'queue warning card should sit in the alert section below turn metrics');
   assert.match(settingsHtml, /setting-threshold-card" data-setting-card="showCacheWarnings"[\s\S]*name="cacheWarnMin"[^>]*max="998"[\s\S]*name="cacheColdMin"[^>]*max="999"/);
   assert.match(settingsHtml, /setting-threshold-card" data-setting-card="showQueueWarnings"[\s\S]*name="queueWarnSec"[^>]*max="999"/);
   assert.match(UI_HTML, /\.setting-thresholds \{ display: inline-flex; align-items: center; gap: 5px; min-width: 0;/);
@@ -592,4 +599,51 @@ test('sidebar has a Models tab with validated motion settings while keeping spee
   assert.ok(!fxOnly.includes('speedAnimation'), 'Models tab does not take speedAnimation');
   assert.ok(fxOnly.includes('data-setting-card="showModelDots"') && fxOnly.includes('data-setting-card="effortTheme"') && fxOnly.includes('data-setting-card="geminiTheme"') && fxOnly.includes('data-setting-card="claudeTheme"'));
   assert.ok(fxOnly.includes('data-setting-card="orchestratorMode"') && fxOnly.includes('data-setting-card="orchestrator3dStyle"'));
+});
+
+test('fontFamily defaults to Noto Sans SC / Source Han, supports split Latin/CJK custom fonts, and migrates legacy customFont', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-font-settings-'));
+  try {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    assert.equal(store.read().fontFamily, 'sourceHan');
+    assert.equal(store.read().customLatinFont, '');
+    assert.equal(store.read().customCjkFont, '');
+
+    const p = createPresentation();
+    const defaultStack = p.resolveFontStack(store.read());
+    assert.ok(defaultStack.startsWith('"Noto Sans SC", "Source Han Sans CN"'));
+
+    const googleStack = p.resolveFontStack({ fontFamily: 'googleSans' });
+    assert.ok(googleStack.indexOf('"Noto Sans SC"') > 0 && googleStack.indexOf('"Noto Sans SC"') < googleStack.indexOf('system-ui'));
+
+    const updated = store.update({
+      fontFamily: 'custom',
+      customLatinFont: 'Inter; {}\n',
+      customCjkFont: '',
+    });
+    assert.equal(updated.customLatinFont, 'Inter');
+    assert.equal(updated.customCjkFont, '');
+    const latinOnlyStack = p.resolveFontStack(updated);
+    assert.ok(latinOnlyStack.startsWith('"Inter", "Noto Sans SC"'));
+
+    const both = store.update({
+      fontFamily: 'custom',
+      customLatinFont: 'JetBrains Mono',
+      customCjkFont: 'PingFang SC',
+    });
+    const bothStack = p.resolveFontStack(both);
+    assert.ok(bothStack.startsWith('"JetBrains Mono", "PingFang SC", system-ui'));
+
+    const legacyFile = join(dir, 'legacy.json');
+    writeFileSync(legacyFile, JSON.stringify({ fontFamily: 'custom', customFont: 'Roboto' }));
+    const legacyStore = createSettingsStore(legacyFile);
+    assert.equal(legacyStore.read().customLatinFont, 'Roboto');
+
+    assert.ok(UI_HTML.includes('id="setting-font-family"'));
+    assert.ok(UI_HTML.includes('id="setting-custom-latin-font"'));
+    assert.ok(UI_HTML.includes('id="setting-custom-cjk-font"'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

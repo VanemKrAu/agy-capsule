@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
@@ -138,6 +138,89 @@ test('metadata-only ctime changes on WAL or DB do not invalidate the cache', () 
   } finally {
     try { chmodSync(wal, walMode); } catch {}
     try { chmodSync(path, dbMode); } catch {}
+    writer.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('rollback-journal write with identical file size and mtime still invalidates the cache', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-same-tick-db-'));
+  const path = join(dir, 'test.db');
+  const fixed = new Date('2026-01-01T00:00:00.000Z');
+  const writer = new DatabaseSync(path);
+  try {
+    writer.exec('CREATE TABLE stats(id INTEGER PRIMARY KEY, value INTEGER); INSERT INTO stats VALUES(0, 99)');
+    utimesSync(path, fixed, fixed);
+    const before = statSync(path, { bigint: true });
+    let reads = 0;
+    const cache = createSqliteSnapshotCache(file => {
+      reads++;
+      const db = new DatabaseSync(file, { readOnly: true });
+      try { return db.prepare('SELECT value FROM stats ORDER BY id DESC LIMIT 1').get().value; }
+      finally { db.close(); }
+    });
+    assert.equal(cache.read(path), 99);
+    assert.equal(cache.read(path), 99);
+    assert.equal(reads, 1);
+
+    writer.exec('INSERT INTO stats VALUES(1, 28)');
+    utimesSync(path, fixed, fixed);
+    const after = statSync(path, { bigint: true });
+    assert.equal(after.ino, before.ino);
+    assert.equal(after.size, before.size, 'small row fits in the existing SQLite page');
+    assert.equal(after.mtimeNs, before.mtimeNs, 'simulated same coarse-clock tick');
+
+    assert.equal(cache.read(path), 28);
+    assert.equal(reads, 2);
+    assert.equal(cache.read(path), 28);
+    assert.equal(reads, 2);
+  } finally {
+    writer.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('WAL overwrite after PASSIVE checkpoint with identical size, salt, and mtime still invalidates via -shm', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-same-tick-wal-'));
+  const path = join(dir, 'test.db');
+  const wal = path + '-wal';
+  const fixed = new Date('2026-01-01T00:00:00.000Z');
+  const writer = new DatabaseSync(path);
+  try {
+    writer.exec('PRAGMA journal_mode=WAL; CREATE TABLE stats(value INTEGER); INSERT INTO stats VALUES(1); UPDATE stats SET value=2; UPDATE stats SET value=3;');
+    writer.exec('PRAGMA wal_checkpoint(PASSIVE);');
+
+    let reads = 0;
+    const cache = createSqliteSnapshotCache(file => {
+      reads++;
+      const db = new DatabaseSync(file, { readOnly: true });
+      try { return db.prepare('SELECT value FROM stats').get().value; }
+      finally { db.close(); }
+    });
+
+    // First commit after PASSIVE checkpoint resets WAL header salt.
+    writer.exec('UPDATE stats SET value=4');
+    utimesSync(wal, fixed, fixed);
+    const walBefore = statSync(wal, { bigint: true });
+    const saltBefore = readFileSync(wal).subarray(16, 24);
+    assert.equal(cache.read(path), 4);
+    assert.equal(cache.read(path), 4);
+    assert.equal(reads, 1);
+
+    // Second commit overwrites an older frame inside the existing -wal without growing it or changing salt.
+    writer.exec('UPDATE stats SET value=5');
+    utimesSync(wal, fixed, fixed);
+    const walAfter = statSync(wal, { bigint: true });
+    const saltAfter = readFileSync(wal).subarray(16, 24);
+    assert.equal(walAfter.size, walBefore.size, '-wal did not grow during overwrite');
+    assert.equal(walAfter.mtimeNs, walBefore.mtimeNs, 'simulated same coarse-clock tick on -wal');
+    assert.deepEqual(saltAfter, saltBefore, '-wal header salt stayed identical within the same WAL cycle');
+
+    assert.equal(cache.read(path), 5);
+    assert.equal(reads, 2);
+    assert.equal(cache.read(path), 5);
+    assert.equal(reads, 2, 'read-only query must not mutate -shm WalIndexHdr');
+  } finally {
     writer.close();
     rmSync(dir, { recursive: true, force: true });
   }

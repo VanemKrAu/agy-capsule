@@ -245,8 +245,9 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   const resolveUnconfirmed = src => (typeof src === 'object' && src?.modelPickerUnconfirmed) ||
     (document.documentElement.lang.startsWith('zh') ? '尚未确认切换，请查看原生菜单。' : 'Selection unconfirmed. Check the native menu.');
 
+  const hoverModelMenu = typeof prefsOrEnabled === 'object' ? prefsOrEnabled?.hoverModelMenu === true : false;
   if (root._modelPicker) {
-    root._modelPicker.setConfig(hiddenList, hideTags, hideDefaultEffort, effortCaption, effortOptions, showModelDots);
+    root._modelPicker.setConfig(hiddenList, hideTags, hideDefaultEffort, effortCaption, effortOptions, showModelDots, hoverModelMenu);
     root._modelPicker.refresh(state, resolveCaption(labels), resolveUnconfirmed(labels));
     return;
   }
@@ -603,13 +604,19 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     }
   }, window);
 
-  const picker = {
+    let currentHoverOpen = hoverModelMenu;
+    let pinnedByClick = false;
+    let hoverOpenTimer = 0, hoverCloseTimer = 0;
+    const clearHoverTimers = () => { clearTimeout(hoverOpenTimer); clearTimeout(hoverCloseTimer); hoverOpenTimer = 0; hoverCloseTimer = 0; };
+    const picker = {
     trigger, id: state.conversationId,
-    setConfig(nextHidden, nextHideTags = false, nextHideDefaultEffort = false, nextEffortCaption = '', effortSettings = null, nextShowModelDots = true) {
+    setConfig(nextHidden, nextHideTags = false, nextHideDefaultEffort = false, nextEffortCaption = '', effortSettings = null, nextShowModelDots = true, nextHoverOpen = false) {
       currentHidden = Array.isArray(nextHidden) ? [...nextHidden] : [];
       currentHideTags = nextHideTags === true;
       currentHideDefaultEffort = nextHideDefaultEffort === true;
       currentShowModelDots = nextShowModelDots !== false;
+      currentHoverOpen = nextHoverOpen === true;
+      if (!currentHoverOpen) { clearHoverTimers(); pinnedByClick = false; }
       currentEffortCaption = nextEffortCaption;
       currentEffortOptions = effortSettings;
       if (trigger.hasAttribute('data-deck-model-bubble')) applyNativeMode(true);
@@ -625,6 +632,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     },
     dispose() {
       clearTimeout(expiry);
+      clearHoverTimers();
       offEffortTheme?.();
       close();
       orchestratorControl.dispose();
@@ -957,7 +965,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     effortBar?.setOpen(true);
   });
   panel.addEventListener('toggle', event => {
-    if (event.newState !== 'open') { hideTip(); hideSub(); orchestratorControl.setOpen(false); }
+    if (event.newState !== 'open') { pinnedByClick = false; hideTip(); hideSub(); orchestratorControl.setOpen(false); }
     else orchestratorControl.setOpen(true);
   });
   options.addEventListener('pointerover', event => {
@@ -1036,6 +1044,36 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     const choice = event.target.closest('button[data-label]');
     if (choice) void commitSelection(choice.dataset.label);
   });
+  button.addEventListener('click', event => {
+    if (!currentHoverOpen) return;
+    clearHoverTimers();
+    if (panel.matches(':popover-open')) {
+      if (!pinnedByClick) {
+        event.preventDefault();
+        pinnedByClick = true;
+      } else {
+        pinnedByClick = false;
+      }
+    } else {
+      pinnedByClick = true;
+    }
+  });
+  button.addEventListener('mouseenter', () => {
+    clearTimeout(hoverCloseTimer);
+    if (!currentHoverOpen || panel.matches(':popover-open')) return;
+    pinnedByClick = false;
+    try { panel.showPopover(); } catch {}
+  });
+  for (const hoverEl of [button, panel, sub, tiers]) {
+    hoverEl.addEventListener('mouseenter', () => clearTimeout(hoverCloseTimer));
+    hoverEl.addEventListener('mouseleave', () => {
+      clearTimeout(hoverOpenTimer);
+      if (!currentHoverOpen || pinnedByClick) return;
+      hoverCloseTimer = setTimeout(() => {
+        if (!pinnedByClick && ![button, panel, sub, tiers].some(el => el.matches(':hover'))) close();
+      }, 180);
+    });
+  }
 
   picker.refresh(state, currentCaption, currentUnconfirmed);
 }

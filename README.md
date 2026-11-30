@@ -85,6 +85,18 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 ☑ **按模型统计用量**：用堆叠柱状图按模型系列显示用量，可切换日（一页 14 天）、周（一页 12 周）、月（一页 12 个月），用 ‹ › 翻到更早的时段。下方列出这一页里每个模型系列的用量和占比；默认去掉思考档位后缀按模型系列归并（档位拆分与四项构成在悬停提示里查看）。
 
+## 启动面板
+
+仅桌面 App；IDE 版（`agy-capsule-ide`）不支持。默认关闭，在侧栏「设置 → 启动面板」开启。
+
+新对话页的输入框上方显示一张卡片：问候语、各额度池的 5 小时与每周剩余、今日 / 本周用量与本周缓存命中，按周 / 月 / 全部切换的模型占比，以及近一年的 Token 活动图。额度条上的刻度是「按时间匀速用完」时应剩的位置：刻度落在色条内（显示为缺口）表示用得比匀速慢，落在色条外（显示为同色竖线）表示用得快。可上传一张壁纸（常见图片格式均可，上传时自动缩到最长边 1600 像素并存为 WebP，保留透明背景；GIF 动图只取第一帧），卡片配色从壁纸中提取；可选「左图右文」「上图下文」或按宽度自动切换。问候语可自定义，用 `|` 分隔多条按天轮换，支持 `{时段}` `{星期}` `{日期}`。卡片显示时会隐藏 Antigravity 原有的 Logo 和问候语；窗口太矮放不下时卡片自动隐藏，原有内容恢复。
+
+## 输入框桌宠
+
+仅桌面 App；IDE 版不支持。默认关闭，在侧栏「设置 → 输入框桌宠」开启。
+
+一只侧身的像素小猫（Gemini 娘变成的蓝紫色猫，红金异色瞳）站在主输入框右上角的边上，跟着当前对话变化：空闲时眨眼，AI 回复时冒星星，完成时开心跳一下，出错时皱眉冒汗，闲置 10 分钟后睡着。鼠标停留显示状态，点它会跳一下并冒出爱心，不会触发任何操作。可调大小；也可以换成自己的图片，每个状态一张，GIF、APNG、WebP 动图会直接播放。
+
 ## 语言和外观
 
 ☑ **设置语言**：English、简体中文、繁體中文。决定设置界面使用的语言。
@@ -191,6 +203,15 @@ node --test "test/*.test.mjs"
 ```
 
 浏览器回归是可选的。装好 Playwright 和 Chromium 后，可单独运行 `node test/browser-regressions.mjs`。
+
+### 设置页 UI 规范
+
+在 `agy-capsule/sidecars/agy_capsule/sidebar_ui.mjs` 中新增或调整设置项时，统一遵循以下约定：
+
+- **分组标题（`.settings-scope`）**：简单分组直接使用 `<div class="settings-scope" data-settings-scope="..." data-i18n="..."></div>`；需要整组说明时加上 `.metric-setting`，内部包一层 `<div class="setting-head" tabindex="0" aria-describedby="help-...">`，再配 `.setting-help-dot` 与 `.metric-help`。
+- **问号图标与悬停提示（`.setting-help-dot` + `.metric-help`）**：不要把大段解释文字直接铺在卡片内部。需说明的卡片或分组统一在容器上加 `.metric-setting`，在 `.setting-head` 内放置 `<span class="setting-help-dot" aria-hidden="true">?</span>`，并在 `.setting-head` 同级紧随其后放置 `<div class="metric-help" id="help-..." role="tooltip" data-i18n="..."></div>`（`aria-describedby` 指向该 `id`）。悬停 `.setting-head` 或键盘聚焦时自动浮现，支持 `Escape` 临时关闭。
+- **选项卡片与预览**：开关/选择器使用 `.setting-card` 与 `data-setting-card="<key>"`；分段/色板按钮尽量复用 `data-pick-setting="<key>"` + `data-pick-value="<val>"` 统一走 `saveSettings`；有实时预览的卡片将预览区放在卡片底部（`aria-hidden="true"`）并随 `syncSettingsUi` 同步状态。
+- **多语言与校验**：所有可见文案（含 tooltip 与预览示例）均需在 `ui.mjs` 的 `en`、`zh-CN`、`zh-TW` 三套词典中补齐；配置项需在 `settings.mjs` 的 `DEFAULT_SETTINGS` 与 `choices` / `numericRanges` 中登记校验。
 
 ## 其他场景
 
