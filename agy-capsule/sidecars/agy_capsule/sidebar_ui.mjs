@@ -858,7 +858,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     #sidebar-stats[data-stale="true"] .stats-layout { opacity: .75; }
     #sidebar-stats[data-context-pending] .stats-layout { visibility: hidden; }
     .cdp-notice[hidden] { display: none; }
-    .cdp-notice-title { font-weight: 600; color: var(--foreground, #ebebeb); margin-bottom: 3px; }
+    .cdp-notice-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+    .cdp-notice-title { font-weight: 600; color: var(--foreground, #ebebeb); min-width: 0; }
+    #cdp-notice-dismiss { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; margin: -2px -2px 0 0; border: 0; border-radius: 5px; padding: 0; color: var(--muted-foreground, #8e8e93); background: transparent; cursor: pointer; }
+    #cdp-notice-dismiss[hidden] { display: none; }
+    #cdp-notice-dismiss:hover { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 10%, transparent); }
+    #cdp-notice-dismiss svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    @media(pointer:coarse) { #cdp-notice-dismiss { width: 44px; height: 44px; margin: -8px -8px 0 0; } }
     .cdp-notice p { margin: 0 0 4px; }
     .cdp-notice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 5px 0; }
     .cdp-notice-actions[hidden] { display: none; }
@@ -1006,6 +1012,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     /* One grid for every slider: label and end labels share their columns, so each slider stays on one compact row with aligned tracks. */
     .pv-launch-sliders { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) max-content; align-items: center; gap: 8px 6px; }
     .pv-launch-srow { display: contents; }
+    .pv-launch-srow[hidden] { display: none; }
     .pv-launch-srow > .setting-label { white-space: nowrap; padding-right: 4px; }
     .pv-launch-srow input { width: 100%; min-width: 0; margin: 0; accent-color: var(--agy-theme-accent, #3b82f6); }
     .pv-launch-end { font-size: 11px; color: var(--muted-foreground, #8e8e93); white-space: nowrap; }
@@ -1087,7 +1094,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     </div>
   </div>
   <aside class="cdp-notice" id="cdp-notice" role="status" aria-atomic="true" hidden>
-    <div class="cdp-notice-title" id="cdp-notice-title" data-cdp-i18n="cdpTitle">底栏胶囊未启用</div>
+    <div class="cdp-notice-head">
+      <div class="cdp-notice-title" id="cdp-notice-title" data-cdp-i18n="cdpTitle">底栏胶囊未启用</div>
+      <button type="button" id="cdp-notice-dismiss" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
     <p id="cdp-notice-body" data-cdp-i18n="cdpBody"></p>
     <div class="cdp-notice-actions" id="cdp-notice-actions" hidden>
       <button type="button" class="cdp-fix-btn" id="cdp-fix-btn" data-cdp-i18n="cdpFixShortcutBtn"></button>
@@ -1478,7 +1488,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         </span>
       </div>
       <label class="pv-launch-row" data-setting-card="launchLayout"><span class="setting-label" data-i18n="launchLayout"></span>
-        <select name="launchLayout"><option value="auto" data-i18n="launchLayoutAuto"></option><option value="side" data-i18n="launchLayoutSide"></option><option value="stacked" data-i18n="launchLayoutStacked"></option></select>
+        <select name="launchLayout"><option value="side" data-i18n="launchLayoutSide"></option><option value="overlay" data-i18n="launchLayoutOverlay"></option></select>
       </label>
       <div class="pv-launch-sliders">
         <label class="pv-launch-srow" data-setting-card="launchPanelWidth"><span class="setting-label" data-i18n="launchPanelWidth"></span>
@@ -1489,6 +1499,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         </label>
         <label class="pv-launch-srow" data-setting-card="launchImageWidth"><span class="setting-label" data-i18n="launchImageWidth"></span>
           <span class="pv-launch-end pv-launch-lo" data-i18n="launchImageSmall"></span><input name="launchImageWidth" type="range" min="28" max="52" step="1" /><span class="pv-launch-end" data-i18n="launchImageLarge"></span>
+        </label>
+        <label class="pv-launch-srow" data-setting-card="launchImageFade"><span class="setting-label" data-i18n="launchImageFade"></span>
+          <span class="pv-launch-end pv-launch-lo" data-i18n="launchFadeNone"></span><input name="launchImageFade" type="range" min="0" max="100" step="2" /><span class="pv-launch-end" data-i18n="launchFadeFull"></span>
         </label>
         <label class="pv-launch-srow" data-setting-card="launchFocusY"><span class="setting-label" data-i18n="launchFocusY"></span>
           <span class="pv-launch-end pv-launch-lo" data-i18n="launchFocusTop"></span><input name="launchFocusY" type="range" min="0" max="100" step="1" /><span class="pv-launch-end" data-i18n="launchFocusBottom"></span>
@@ -2432,6 +2445,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       for (const button of document.querySelectorAll('[data-pet-remove]')) button.hidden = !(prefs.inputPetImages || []).includes(button.dataset.petRemove);
       const launchOptions = document.getElementById('setting-launch-options');
       if (launchOptions) launchOptions.hidden = prefs.launchPanel !== true;
+      const launchImageRow = document.querySelector('[data-setting-card="launchImageWidth"]');
+      if (launchImageRow) launchImageRow.hidden = prefs.launchLayout === 'overlay';
+      const launchFadeRow = document.querySelector('[data-setting-card="launchImageFade"]');
+      if (launchFadeRow) launchFadeRow.hidden = prefs.launchLayout === 'overlay';
       const launchGreetingInput = document.querySelector('.settings textarea[name="launchGreeting"], .settings input[name="launchGreeting"]');
       if (launchGreetingInput) {
         launchGreetingInput.placeholder = settingsLabels.launchGreetingHint || '';
@@ -3391,10 +3408,18 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       const stats = document.getElementById('sidebar-stats');
       if (stats.dataset.stale !== String(stale)) stats.dataset.stale = String(stale);
       const code = stale ? 'S2' : healthCode;
-      notice.hidden = !code || panelLocked;
+      const suppressed = code === 'F1' && prefs.dismissCdpNotice === true;
+      notice.hidden = !code || suppressed || panelLocked;
       if (notice.hidden) return;
       const dict = sidebarView === 'stats' ? labels : settingsLabels;
       notice.lang = sidebarView === 'stats' ? document.body.dataset.language : prefs.settingsLanguage;
+      const dismissBtn = document.getElementById('cdp-notice-dismiss');
+      if (dismissBtn) {
+        dismissBtn.hidden = code !== 'F1';
+        const dismissLabel = dict.versionClose || 'Dismiss notice';
+        dismissBtn.setAttribute('aria-label', dismissLabel);
+        dismissBtn.title = dismissLabel;
+      }
       const badge = document.getElementById('health-code');
       const badgeText = dict.healthCode + ' ' + code;
       if (badge.textContent !== badgeText) badge.textContent = badgeText;
@@ -3453,6 +3478,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         const value = dict?.[node.dataset.cdpI18n];
         if (value && node.textContent !== value) node.textContent = value;
       }
+    }
+    const cdpNoticeDismiss = document.getElementById('cdp-notice-dismiss');
+    if (cdpNoticeDismiss) {
+      cdpNoticeDismiss.addEventListener('click', () => {
+        void saveSettings({ dismissCdpNotice: true });
+        document.querySelector('.sidebar-tabs [aria-selected="true"]')?.focus();
+      });
     }
 
     function updateControlState() {

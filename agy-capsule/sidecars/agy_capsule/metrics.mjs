@@ -175,6 +175,8 @@ export function summarizeTurnQueue(requests, steps, userStepIndex, executors = [
     waits,
     waitingSinceMs,
     hasPendingPlanner: waitingPendingPlanner,
+    hasStreamingPlanner,
+    hasActiveTool,
     turnTerminal,
   };
 }

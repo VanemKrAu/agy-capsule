@@ -162,6 +162,9 @@ export function readCloudConversationSnapshot(raw, includeTurnMetrics = true) {
   } : null;
 
   const requestOnly = (contextHistory = summarizeContextHistory()) => ({
+    // A verified tail can still show a live planner before usage records arrive.
+    petPhase: steps.at(-1).stepType === 15
+      ? ({ 8: 'streaming', 1: 'thinking', 2: 'thinking' }[steps.at(-1).status] ?? null) : null,
     requestTimingAvailable,
     generation: requestTimingAvailable ? requestGeneration : summarizeGeneration(),
     turnSpeed: timedSpeed,

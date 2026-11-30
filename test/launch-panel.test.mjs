@@ -63,9 +63,13 @@ test('launch settings are validated and off by default', () => {
   assert.equal(DEFAULT_SETTINGS.launchPanel, false);
   const next = normalizeSettings({ launchPanel: true, launchLayout: 'diagonal', launchPanelWidth: 2000, launchFocusY: 35, launchGreeting: ' hi\nthere ' + 'x'.repeat(300) });
   assert.equal(next.launchPanel, true);
-  assert.equal(next.launchLayout, 'auto');
+  assert.equal(next.launchLayout, 'side');
+  assert.equal(normalizeSettings({ launchLayout: 'stacked' }).launchLayout, 'overlay');
+  assert.equal(normalizeSettings({ launchLayout: 'auto' }).launchLayout, 'side');
   assert.equal(next.launchPanelWidth, 780);
   assert.equal(next.launchFocusY, 35);
+  assert.equal(next.launchImageFade, 42);
+  assert.equal(normalizeSettings({ launchImageFade: 0 }).launchImageFade, 0);
   assert.equal(next.launchGreeting.length, 200);
   assert.ok(!next.launchGreeting.includes('\n'));
 });

@@ -11,7 +11,13 @@ export const isProjectId = value => typeof value === 'string' && /^[\w-]{1,128}$
 export function desktopPetTurnState(id, snapshot) {
   if (!id) return 'idle';
   const state = snapshot?.turnMetrics?.state;
-  if (['queued', 'running', 'completed', 'failed', 'interrupted'].includes(state)) return state;
+  if (['queued', 'completed', 'failed', 'interrupted'].includes(state)) return state;
+  const q = snapshot?.turnQueue;
+  if (q?.hasStreamingPlanner || snapshot?.petPhase === 'streaming') return 'streaming';
+  if (q?.hasActiveTool) return 'running';
+  if (q?.hasPendingPlanner || snapshot?.petPhase === 'thinking') return 'thinking';
+  if (!q?.turnTerminal && q?.waitingSinceMs > 0) return 'waiting';
+  if (state === 'running') return state;
   if (snapshot?.turnSpeed?.hasActiveStep) return 'running';
   return 'unknown';
 }

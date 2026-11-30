@@ -384,7 +384,7 @@ $menuHide = $win.FindName('MenuHide')
 
 $strings = @{
     en = @{
-        idle='Idle'; unknown='Checking…'; queued='Queued'; running='Thinking'; completed='Done'; failed='Something went wrong'; interrupted='Stopped'
+        idle='Idle'; unknown='Checking…'; queued='Queued'; running='Working'; thinking='Thinking'; streaming='Generating'; waiting='Waiting'; completed='Done'; failed='Something went wrong'; interrupted='Stopped'
         send='Send (Enter)'; compose='New chat'; open='Open Antigravity'; follow='Follow selected chat'; hide='Hide pet'; target='Project · '; current='Current chat'; hint='Start a new chat'
         faceTip='Click to open Antigravity · Drag to move'
         noProject='Open the agy-capsule sidebar in a project to set the target.'
@@ -394,7 +394,7 @@ $strings = @{
         openUnavailable='Could not open Antigravity.'
     }
     'zh-CN' = @{
-        idle='空闲'; unknown='正在确认…'; queued='排队中'; running='正在思考'; completed='已完成'; failed='出错了'; interrupted='已中断'
+        idle='空闲'; unknown='正在确认…'; queued='排队中'; running='正在工作'; thinking='正在思考'; streaming='正在输出'; waiting='等待中'; completed='已完成'; failed='出错了'; interrupted='已中断'
         send='发送（Enter）'; compose='新建对话'; open='打开 Antigravity'; follow='跟随当前对话'; hide='隐藏桌宠'; target='项目 · '; current='当前对话'; hint='开始新聊天'
         faceTip='点击打开 Antigravity · 拖动移动位置'
         noProject='请在项目中打开 agy-capsule 侧栏，以确定发送目标。'
@@ -404,7 +404,7 @@ $strings = @{
         openUnavailable='未能打开 Antigravity 窗口。'
     }
     'zh-TW' = @{
-        idle='閒置'; unknown='正在確認…'; queued='排隊中'; running='正在思考'; completed='已完成'; failed='出錯了'; interrupted='已中斷'
+        idle='閒置'; unknown='正在確認…'; queued='排隊中'; running='正在工作'; thinking='正在思考'; streaming='正在輸出'; waiting='等待中'; completed='已完成'; failed='出錯了'; interrupted='已中斷'
         send='傳送（Enter）'; compose='新增對話'; open='開啟 Antigravity'; follow='跟隨目前對話'; hide='隱藏桌寵'; target='專案 · '; current='目前對話'; hint='開始新聊天'
         faceTip='點擊開啟 Antigravity · 拖曳移動位置'
         noProject='請在專案中開啟 agy-capsule 側欄，以選定傳送目標。'
@@ -471,6 +471,7 @@ $frameTimer.Add_Tick({
     $script:frameIndex = ($script:frameIndex + 1) % $script:frames.Count
     $sprite.Source = $script:frames[$script:frameIndex]
 })
+. (Join-Path $PSScriptRoot 'pet-atlas.ps1')
 
 $brush = { param($hex) [System.Windows.Media.BrushConverter]::new().ConvertFromString($hex) }
 function Update-SendState {
@@ -505,7 +506,10 @@ function Refresh-Pet {
     $noticeBar.Visibility = 'Collapsed'
     Update-SendState
     Update-Chrome
-    Show-Sprite $script:view.state
+    if ($petAtlas) { Update-AtlasPet } else {
+        $legacy = switch ($script:view.state) { 'thinking' { 'queued' } 'waiting' { 'queued' } 'streaming' { 'running' } default { $script:view.state } }
+        Show-Sprite $legacy
+    }
 }
 function Set-ComposerOpen([bool]$open) {
     $isOpen = $composer.Visibility -eq 'Visible'
@@ -576,7 +580,8 @@ $face.Add_MouseMove({
         [Math]::Abs($point.Y - $script:dragStart.Y) -lt [System.Windows.SystemParameters]::MinimumVerticalDragDistance) { return }
     $script:dragStart = $null
     $face.ReleaseMouseCapture()
-    try { $win.DragMove() } catch { }
+    $script:petDragging = $true
+    try { $win.DragMove() } catch { } finally { $script:petDragging = $false }
 })
 $face.Add_MouseLeftButtonUp({
     if ($null -eq $script:dragStart) { return }
@@ -655,6 +660,7 @@ $pipeTimer.Add_Tick({
     Refresh-Pet
 })
 $win.Add_Closed({
+    $atlasTimer.Stop()
     $pipeTimer.Stop()
     $frameTimer.Stop()
     if (-not $script:parentClosed) { Send-PetAction @{action='hide'} }

@@ -17,6 +17,15 @@ test('desktop pet is opt-in and uses recorded state before the active-step fallb
   }), 'queued');
 });
 
+test('pet distinguishes live generation, model preparation and inter-step waits', () => {
+  const phase = (queue, state = 'running') => desktopPetTurnState('selected', { turnQueue: queue, turnMetrics: { state } });
+  assert.equal(phase({ hasPendingPlanner: true }), 'thinking');
+  assert.equal(phase({ hasStreamingPlanner: true }), 'streaming');
+  assert.equal(phase({ waitingSinceMs: 100, turnTerminal: false }, 'unknown'), 'waiting');
+  assert.equal(phase({ waitingSinceMs: 100 }, 'completed'), 'completed');
+  assert.equal(desktopPetTurnState('selected', { petPhase: 'streaming' }), 'streaming');
+});
+
 test('pet targets the displayed project, tracks its new chat, and closes with the sidecar', async t => {
   const first = '11111111-1111-1111-1111-111111111111';
   const second = '22222222-2222-2222-2222-222222222222';

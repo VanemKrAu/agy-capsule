@@ -11,6 +11,7 @@ import { createCdpNoticeManager } from '../agy-capsule/sidecars/agy_capsule/cdp_
 import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
 import { hostFixture } from './cdp-host-fixture.mjs';
 import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
+import { createSettingsStore, DEFAULT_SETTINGS } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
 
 test('injector reports whether the debugging port is missing, unreachable or ok', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-cdp-state-'));
@@ -58,6 +59,7 @@ test('sidebar ships the CDP notice on both tabs with the script command and tran
     for (const key of ['healthCode', 'healthS2', 'healthS3', 'healthS4', 'healthS5', 'healthF2', 'healthF3', 'healthF4']) assert.ok(dictionaries[language][key], key);
   }
   assert.ok(UI_HTML.includes('id="cdp-fix-btn"'));
+  assert.ok(UI_HTML.includes('id="cdp-notice-dismiss"'));
   assert.ok(UI_HTML.includes('/api/fix-cdp-shortcut'));
   assert.ok(UI_HTML.includes('cdpFixShortcutNotFound'));
   assert.ok(UI_HTML.includes('cdpFixShortcutError'));
@@ -252,4 +254,110 @@ test('enable-cdp.ps1 adds and removes the switch only on Antigravity shortcuts',
   assert.equal(args(plain), '');
   assert.equal(args(withArgs), '--disable-gpu');
   assert.equal(args(custom), '--remote-debugging-address=0.0.0.0', 'undo never touches an address the user chose');
+});
+
+test('F1 CDP notice can be manually dismissed and persisted without hiding other health notices', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-cdp-dismiss-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = createSettingsStore(join(dir, 'settings.json'));
+  assert.equal(DEFAULT_SETTINGS.dismissCdpNotice, false);
+  assert.equal(store.read().dismissCdpNotice, false);
+  assert.equal(store.update({ dismissCdpNotice: 'true' }).dismissCdpNotice, false);
+  assert.equal(store.update({ dismissCdpNotice: true }).dismissCdpNotice, true);
+  assert.equal(createSettingsStore(join(dir, 'settings.json')).read().dismissCdpNotice, true);
+
+  const start = UI_HTML.indexOf('    function renderHealthNotice()');
+  const end = UI_HTML.indexOf('    function updateControlState()', start);
+  assert.ok(start >= 0 && end > start);
+
+  const makeEl = () => ({
+    hidden: false,
+    textContent: '',
+    title: '',
+    lang: '',
+    dataset: {},
+    attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; },
+    replaceChildren(...parts) { this.textContent = parts.map(p => typeof p === 'string' ? p : p.textContent).join(''); },
+  });
+  const details = makeEl();
+  const dismissBtn = { ...makeEl(), hidden: true, addEventListener(event, fn) { if (event === 'click') this.onClick = fn; } };
+  const notice = {
+    ...makeEl(),
+    hidden: true,
+    querySelector: sel => (sel === 'details' ? details : null),
+    querySelectorAll: () => [],
+  };
+  const elements = {
+    'cdp-notice': notice,
+    'sidebar-stats': makeEl(),
+    'health-code': makeEl(),
+    'cdp-notice-dismiss': dismissBtn,
+    'cdp-notice-title': makeEl(),
+    'cdp-notice-body': makeEl(),
+    'cdp-notice-how': makeEl(),
+    'cdp-notice-actions': makeEl(),
+    'cdp-fix-status': makeEl(),
+  };
+  const { dictionaries } = createPresentation();
+  let savedPatch = null;
+  let tabFocused = false;
+  const context = createContext({
+    document: {
+      body: { dataset: { language: 'en' } },
+      getElementById: id => elements[id] || null,
+      querySelector: sel => (sel === '.sidebar-tabs [aria-selected="true"]' ? { focus() { tabFocused = true; } } : null),
+      createElement: () => makeEl(),
+    },
+    refreshFailures: 0,
+    healthCode: 'F1',
+    panelLocked: false,
+    sidebarView: 'settings',
+    labels: dictionaries.en,
+    settingsLabels: dictionaries['zh-CN'],
+    prefs: { settingsLanguage: 'zh-CN', dismissCdpNotice: false },
+    lastData: { deckCdp: 'missing', deckCdpInfo: {} },
+    cdpFixBtn: makeEl(),
+    fixingShortcut: false,
+    shortcutFixMessageKey: '',
+    saveSettings(patch) {
+      savedPatch = patch;
+      context.prefs = { ...context.prefs, ...patch };
+      context.renderHealthNotice();
+    },
+  });
+  runInContext(UI_HTML.slice(start, end), context);
+
+  context.renderHealthNotice();
+  assert.equal(notice.hidden, false);
+  assert.equal(dismissBtn.hidden, false);
+  assert.equal(dismissBtn.attrs['aria-label'], dictionaries['zh-CN'].versionClose);
+
+  // Switch to stats tab (English) and verify button label follows active tab language.
+  context.sidebarView = 'stats';
+  context.renderHealthNotice();
+  assert.equal(dismissBtn.attrs['aria-label'], dictionaries.en.versionClose);
+
+  // Clicking dismiss persists dismissCdpNotice, hides F1, and moves focus back to the active tab.
+  dismissBtn.onClick();
+  assert.deepEqual({ ...savedPatch }, { dismissCdpNotice: true });
+  assert.equal(notice.hidden, true);
+  assert.equal(tabFocused, true);
+
+  // Non-F1 notices (e.g. F2, S4, S2) remain visible and do not expose the dismiss button.
+  context.healthCode = 'F2';
+  context.renderHealthNotice();
+  assert.equal(notice.hidden, false);
+  assert.equal(dismissBtn.hidden, true);
+
+  context.healthCode = 'S4';
+  context.renderHealthNotice();
+  assert.equal(notice.hidden, false);
+  assert.equal(dismissBtn.hidden, true);
+
+  context.healthCode = 'F1';
+  context.refreshFailures = 5;
+  context.renderHealthNotice();
+  assert.equal(notice.hidden, false, 'S2 stale notice overrides dismissed F1');
+  assert.equal(dismissBtn.hidden, true);
 });

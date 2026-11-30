@@ -232,6 +232,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     if (key === 'showDesktopPet' && !petCard) continue;
     if (key === 'codexTheme') continue; // Codex's Orchestrator follow style is only configurable from the right-click menu.
+    if (key === 'dismissCdpNotice') continue; // Toggled directly via the dismiss button on the F1 CDP notice banner.
     assert.ok(['data-setting-card', 'data-pick-setting', 'data-toggle-setting', 'data-order-setting', 'data-input-setting'].some(attr => UI_HTML.includes(`${attr}="${key}"`)), `missing setting item for ${key}`);
   }
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));

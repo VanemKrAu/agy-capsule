@@ -56,7 +56,7 @@ const petSupported = process.platform === 'win32' && basename(dirname(conversati
 const NO_QUOTA = { quotaGroups: [], cloudPaygo: false, hideQuota: false };
 let cachedQuota = null;
 let lastQuotaFetchMs = 0;
-const QUOTA_TTL_MS = 10000;
+const QUOTA_TTL_MS = 5000;
 let quotaPromise = null;
 
 async function fetchQuota() {
