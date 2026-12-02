@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { PET_SPRITE_SVG, PET_STATES, SPRITE, buildPetView, createPetImageStore, petSignature } from '../agy-capsule/sidecars/agy_capsule/input_pet.mjs';
+import { INPUT_PET_CSS, PET_SPRITE_SVG, PET_STATES, SPRITE, buildPetView, createPetImageStore, petSignature } from '../agy-capsule/sidecars/agy_capsule/input_pet.mjs';
 import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
 import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
@@ -51,5 +51,6 @@ test('pet pictures are stored per state and listed back', t => {
 test('runtime bundle carries the input pet', () => {
   const { code } = buildRuntimeBundle(1);
   assert.ok(code.includes('createInputPetRuntime') && code.includes('applyInputPet'));
+  assert.match(INPUT_PET_CSS, /:host\{[^}]*z-index:0\b/, 'input pet stays at z-index 0 so higher-z native popups paint above it');
   assert.doesNotThrow(() => new Function(code));
 });

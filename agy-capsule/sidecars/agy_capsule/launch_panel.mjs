@@ -201,7 +201,7 @@ export function launchSignature(view) {
 }
 
 export const LAUNCH_PANEL_CSS = `
-:host{all:initial;position:absolute;z-index:1;display:block;font-family:inherit;color:var(--lp-fg);pointer-events:auto}
+:host{all:initial;position:absolute;z-index:0;display:block;font-family:inherit;color:var(--lp-fg);pointer-events:auto}
 *{box-sizing:border-box}
 .lp{--lp-gem:#4f86e8;--lp-cla:#d0843f;--lp-oth:#3aa67c;--lp-track:rgba(20,24,32,.08);--lp-muted:rgba(34,37,43,.66);--lp-line:rgba(20,24,32,.1);
   position:relative;display:grid;border-radius:20px;overflow:hidden;color:var(--lp-fg);font-size:12.5px;line-height:1.45;
@@ -305,7 +305,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
         if (sibling === node || sibling === host || sibling.contains(box) || sibling.matches('script,style,template')) continue;
         const rect = sibling.getBoundingClientRect();
         if (!rect.height || rect.bottom > limit) continue;
-        const control = 'button,input,textarea,select,a[href],[role="button"],[role="link"],[contenteditable="true"],[tabindex]:not([tabindex="-1"])';
+        const control = 'button,input,textarea,select,a[href],[role="button"],[role="link"],[role="listbox"],[role="menu"],[role="option"],[role="menuitem"],[role="dialog"],[contenteditable="true"],[tabindex]:not([tabindex="-1"])';
         if (sibling.matches(control) || sibling.querySelector(control)) continue;
         found.add(sibling);
       }
@@ -517,6 +517,8 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       scope = place.owner;
       if (getComputedStyle(scope).position === 'static') { restorePosition = scope.style.position; scope.style.position = 'relative'; }
     }
+    let anchor = place.box;
+    while (anchor && anchor.parentElement !== scope) anchor = anchor.parentElement;
     if (!host?.isConnected) {
       host = document.createElement('div');
       host.setAttribute('data-agy-launch-panel', '');
@@ -527,11 +529,15 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
         modelPeriod = button.dataset.period;
         render();
       });
-      scope.appendChild(host);
+      // Mount before the composer branch at z-index: 0 so native slash/skill popups
+      // opened from the input box always paint above the launch card.
+      scope.insertBefore(host, anchor || scope.firstChild);
       rendered = '';
       resize?.disconnect();
       resize = new ResizeObserver(() => render());
       resize.observe(scope);
+    } else if (anchor && host.parentElement === scope && !(host.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      scope.insertBefore(host, anchor);
     }
     const area = scope.getBoundingClientRect(), input = place.box.getBoundingClientRect();
     const width = Math.round(Math.min(view.width, area.width - 48));

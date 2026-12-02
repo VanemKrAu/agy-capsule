@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { buildLaunchView, createWallpaperStore, launchGreeting, launchSignature, quotaPace } from '../agy-capsule/sidecars/agy_capsule/launch_panel.mjs';
+import { LAUNCH_PANEL_CSS, buildLaunchView, createWallpaperStore, launchGreeting, launchSignature, quotaPace } from '../agy-capsule/sidecars/agy_capsule/launch_panel.mjs';
 import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
 import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
@@ -95,6 +95,8 @@ test('runtime bundle carries the launch panel', () => {
   const { code } = buildRuntimeBundle(1);
   assert.ok(code.includes('createLaunchPanelRuntime'));
   assert.ok(code.includes('applyLaunchPanel'));
+  assert.match(LAUNCH_PANEL_CSS, /:host\{[^}]*z-index:0\b/, 'launch panel stays at z-index 0 so later native menus paint above it');
+  assert.ok(code.includes('scope.insertBefore(host, anchor'), 'launch panel mounts before the composer branch in DOM order');
   assert.doesNotThrow(() => new Function(code));
 });
 

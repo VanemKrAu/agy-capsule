@@ -36,7 +36,7 @@ export function buildPetView({ prefs = {}, presentation, images = {} }) {
 export const petSignature = view => createHash('sha256').update(JSON.stringify(view)).digest('hex').slice(0, 16);
 
 export const INPUT_PET_CSS = `
-:host{all:initial;position:absolute;z-index:6;display:block;pointer-events:none}
+:host{all:initial;position:absolute;z-index:0;display:block;pointer-events:none}
 .pet{position:relative;width:100%;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pet svg{display:block;width:100%;height:auto;overflow:visible;image-rendering:pixelated}
 .pet.dark svg{filter:drop-shadow(0 0 1px rgba(255,255,255,.55))}
