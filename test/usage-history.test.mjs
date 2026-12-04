@@ -850,14 +850,18 @@ test('the model block shares the one history request and changes period and page
   assert.match(models.innerHTML, /1 conversation file\(s\) could not be read/);
 });
 
-test('both history blocks sit in the dedicated bottom Settings section with one ? scope tooltip', () => {
+test('usage capsule section sits above alert with showUsageCapsule toggle and scope tooltips', () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
-  const queue = settingsHtml.indexOf('data-setting-card="showQueueWarnings"');
+  const quota = settingsHtml.indexOf('data-settings-scope="quota"');
   const scope = settingsHtml.indexOf('data-settings-scope="usage"');
+  const capsule = settingsHtml.indexOf('data-setting-card="showUsageCapsule" data-checked="false"');
+  const capsuleHelp = settingsHtml.indexOf('id="help-usage-capsule"');
   const help = settingsHtml.indexOf('id="help-usage-scope"');
   const activity = settingsHtml.indexOf('data-setting-card="showUsageActivity" data-checked="false"');
   const models = settingsHtml.indexOf('data-setting-card="showModelUsage" data-checked="false"');
-  assert.ok(queue > 0 && queue < scope && scope < activity && activity < help && help < models);
+  const alertScope = settingsHtml.indexOf('data-settings-scope="alert"');
+  assert.ok(quota > 0 && quota < scope && scope < capsule && capsule < capsuleHelp && capsuleHelp < activity && activity < help && help < models && models < alertScope);
+  assert.match(settingsHtml, /data-setting-card="showUsageCapsule"[\s\S]*?aria-describedby="help-usage-capsule"/);
   assert.match(settingsHtml, /data-setting-card="showUsageActivity"[\s\S]*?aria-describedby="help-usage-scope"/);
   assert.match(UI_HTML, /\.usage-total > b \{ overflow: hidden; text-overflow: ellipsis;/);
   assert.match(UI_HTML, /<section class="stats-usage" id="usage-root" hidden>\s*<div class="usage-block" id="usage-activity" hidden><\/div>\s*<div class="usage-block" id="usage-models" hidden><\/div>/);
@@ -1096,4 +1100,24 @@ test('usage calendar picker renders day grid for day view, 12-month grid for wee
   assert.equal(calendar.hidden, false);
   emitDocument('keydown', { key: 'Escape' });
   assert.equal(calendar.hidden, true);
+});
+
+test('showUsageCapsule defaults off, renames section to Usage capsule, and places grpUsage between grpQuota and grpError', async () => {
+  assert.equal(DEFAULT_SETTINGS.showUsageCapsule, false);
+  const p = createPresentation();
+  assert.equal(p.dictionaries['zh-CN'].usageSection, '用量胶囊');
+  assert.equal(p.dictionaries['zh-TW'].usageSection, '用量膠囊');
+  assert.equal(p.dictionaries.en.usageSection, 'Usage capsule');
+  assert.equal(p.dictionaries['zh-CN'].showUsageCapsule, '显示该胶囊');
+  assert.match(p.dictionaries['zh-CN'].showUsageCapsuleTip, /侧栏/);
+
+  const { buildRuntimeBundle, toView } = await import('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs');
+  const bundle = buildRuntimeBundle(1);
+  assert.doesNotThrow(() => new vm.Script(bundle.code), 'deck runtime bundle has valid JS syntax');
+  const quotaIdx = bundle.code.indexOf('<div class="dk-grp" data-el="grpQuota"');
+  const usageIdx = bundle.code.indexOf('<div class="dk-grp" data-el="grpUsage"');
+  const errorIdx = bundle.code.indexOf('<div class="dk-grp" data-el="grpError"');
+  assert.ok(quotaIdx > 0 && quotaIdx < usageIdx && usageIdx < errorIdx, 'grpUsage sits right of grpQuota and left of grpError');
+  const view = toView({ prefs: { showUsageCapsule: true }, usageData: history });
+  assert.deepEqual(view.usageData, history);
 });

@@ -233,6 +233,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
     if (key === 'showDesktopPet' && !petCard) continue;
     if (key === 'codexTheme') continue; // Codex's Orchestrator follow style is only configurable from the right-click menu.
     if (key === 'dismissCdpNotice') continue; // Toggled directly via the dismiss button on the F1 CDP notice banner.
+    if (key === 'collapsedSettingsSections') continue; // Toggled directly by clicking section headers in Settings.
     assert.ok(['data-setting-card', 'data-pick-setting', 'data-toggle-setting', 'data-order-setting', 'data-input-setting'].some(attr => UI_HTML.includes(`${attr}="${key}"`)), `missing setting item for ${key}`);
   }
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
@@ -248,15 +249,18 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
     settingsHtml.indexOf('data-setting-card="showRequestMetrics"') < settingsHtml.indexOf('data-setting-card="showTurnMetrics"') &&
     settingsHtml.indexOf('data-settings-scope="quota"') < settingsHtml.indexOf('data-setting-card="quotaIndicator"') &&
     settingsHtml.indexOf('data-setting-card="hideUnavailableQuota"') < settingsHtml.indexOf('data-setting-card="highlightActiveModel"') &&
+    settingsHtml.indexOf('data-settings-scope="quota"') < settingsHtml.indexOf('data-settings-scope="usage"') &&
+    settingsHtml.indexOf('data-settings-scope="usage"') < settingsHtml.indexOf('data-setting-card="showUsageCapsule"') &&
+    settingsHtml.indexOf('data-settings-scope="usage"') < settingsHtml.indexOf('data-settings-scope="alert"') &&
     settingsHtml.indexOf('data-settings-scope="alert"') < settingsHtml.indexOf('data-setting-card="showRequestErrors"') &&
     settingsHtml.indexOf('data-settings-scope="chat"') < settingsHtml.indexOf('data-setting-card="customBubbleColorEnabled"'),
-    'settings should group controls into global appearance, session, quota, alert, usage and chat sections'
+    'settings should group controls into global appearance, session, quota, usage, alert and chat sections'
   );
   assert.ok(!UI_HTML.includes('data-settings-scope="context"') && !UI_HTML.includes('data-settings-scope="request"') && !UI_HTML.includes('data-settings-scope="turn"'));
   assert.ok(UI_HTML.includes('id="help-language-scope"') && UI_HTML.includes('id="help-notify-cdp-restart"') && UI_HTML.includes('id="help-speed-pair"') && UI_HTML.includes('id="help-request-metrics"') && UI_HTML.includes('id="help-turn-metrics"') && UI_HTML.includes('id="help-usage-scope"'));
   assert.ok(!UI_HTML.includes('class="settings-note"'));
   assert.match(settingsHtml, /data-setting-card="language"[\s\S]*?class="setting-help-dot"[\s\S]*?id="help-language-scope"[^>]*data-i18n="languageScopeNote"/);
-  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 15 : 14, 'includes the usage tooltip delay, native model capsule, bubble color, timeline, launch panel and input pet help dots');
+  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 16 : 15, 'includes the usage capsule, usage tooltip delay, native model capsule, bubble color, timeline, launch panel and input pet help dots');
   assert.ok(UI_HTML.includes('data-preview-group="turn"') && !UI_HTML.includes('data-preview-group="request"'));
   assert.equal(ui.dictionaries.en.showRequestMetrics, 'Last request');
   assert.equal(ui.dictionaries.en.turnMetrics, 'Last turn');
@@ -456,7 +460,7 @@ test('failure panel shares matched height and quota-style placement; countdown s
 test('help dots, disabled option controls, turn preview short labels, and convId validation stay consistent', async () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
   const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
-  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 15 : 14);
+  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 16 : 15);
   assert.doesNotMatch(settingsHtml, /<button[^>]*setting-help-dot/);
   assert.doesNotMatch(UI_HTML, /\.setting-help-dot\s*\{[^}]*margin-left:\s*auto/);
   assert.match(UI_HTML, /\.metric-setting > \.setting-head \{ justify-content: flex-start; \}/);
@@ -644,6 +648,25 @@ test('fontFamily defaults to Noto Sans SC / Source Han, supports split Latin/CJK
     assert.ok(UI_HTML.includes('id="setting-font-family"'));
     assert.ok(UI_HTML.includes('id="setting-custom-latin-font"'));
     assert.ok(UI_HTML.includes('id="setting-custom-cjk-font"'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('collapsedSettingsSections validates known scopes, persists across reloads, and wires collapsible headers in Settings', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.collapsedSettingsSections, []);
+  const dir = mkdtempSync(join(tmpdir(), 'agy-collapse-'));
+  try {
+    const file = join(dir, 'settings.json');
+    const store = createSettingsStore(file);
+    assert.deepEqual(store.read().collapsedSettingsSections, []);
+    const saved = store.update({ collapsedSettingsSections: ['usage', 'invalid-scope', 'pet', 'usage'] });
+    assert.deepEqual(saved.collapsedSettingsSections, ['usage', 'pet']);
+    const reopened = createSettingsStore(file);
+    assert.deepEqual(reopened.read().collapsedSettingsSections, ['usage', 'pet']);
+    assert.ok(UI_HTML.includes('function syncCollapsedSections()'));
+    assert.ok(UI_HTML.includes('function toggleSettingsSection(scope)'));
+    assert.ok(UI_HTML.includes('#sidebar-settings > [data-scope-hidden="true"] { display: none !important; }'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

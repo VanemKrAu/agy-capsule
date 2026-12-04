@@ -186,8 +186,18 @@ export function createPluginUpdater({
       if (!target || target.pre.length || target.version !== release.latestVersion || target.version !== expectedVersion
           || compareVersions(target.version, current) !== 1 || release.status !== 'update') throw new UpdateError('releaseChanged');
       step = 'download';
-      const url = `https://api.github.com/repos/${REPO}/tarball/${encodeURIComponent(release.releaseTag)}`;
-      const archive = await downloadArchive(url, downloadOptions);
+      const tag = encodeURIComponent(release.releaseTag);
+      const url = `https://api.github.com/repos/${REPO}/tarball/${tag}`;
+      let archive;
+      try {
+        archive = await downloadArchive(url, downloadOptions);
+      } catch (err) {
+        if (err instanceof UpdateError && err.reason === 'download') {
+          archive = await downloadArchive(`https://github.com/${REPO}/archive/refs/tags/${tag}.tar.gz`, downloadOptions);
+        } else {
+          throw err;
+        }
+      }
       step = 'validate-archive';
       const files = await readRuntimeArchive(archive);
       prepareRelease(files, target.version, installedSidecar);

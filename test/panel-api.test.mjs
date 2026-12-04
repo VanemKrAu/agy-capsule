@@ -149,19 +149,19 @@ test('App quota hides on explicit empty summary (e.g. custom gateway) but stays 
   assert.equal(onGatewayEmpty.hideQuota, true);
 
   mode = 'error';
-  now += 10_001;
+  now += 180_000;
   const onCachedError = await inspect();
   assert.deepEqual(onCachedError.quotaGroups, []);
   assert.equal(onCachedError.hideQuota, true, 'subsequent error keeps cached empty hidden state');
 
   mode = 'empty-wrapped';
-  now += 10_001;
+  now += 180_000;
   const onWrappedEmpty = await inspect();
   assert.deepEqual(onWrappedEmpty.quotaGroups, []);
   assert.equal(onWrappedEmpty.hideQuota, true);
 
   mode = 'populated';
-  now += 10_001;
+  now += 180_000;
   const onRecovered = await inspect();
   assert.equal(onRecovered.quotaGroups.length, 1);
   assert.equal(onRecovered.cloudPaygo, false);

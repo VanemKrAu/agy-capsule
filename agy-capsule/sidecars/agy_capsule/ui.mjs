@@ -31,7 +31,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       desktopPetTip: 'Show a draggable desktop pet for chat activity and quick prompts.',
       notifyUpdates: 'Update alerts', notifyUpdatesHelp: 'Check GitHub automatically and show new releases in the sidebar. Turning this off stops background checks.',
       versionCheck: 'Check updates', versionChecking: 'Checking…', versionUpToDate: 'Up to date',
-      versionAvailable: 'Update available', versionRelease: 'Release notes', versionDismiss: 'Not now', versionClose: 'Dismiss notice',
+      versionAvailable: 'Update available', versionChanges: "What's new", versionRelease: 'Release notes', versionDismiss: 'Not now', versionClose: 'Dismiss notice',
       versionUpdate: 'Update', versionUpdating: 'Updating…', versionUpdated: 'Update complete. Reloading…',
       versionUpdateFailed: 'Update failed', versionDownloadFailed: 'Download failed', versionUpdateManual: 'Manual update', versionRetry: 'Retry',
       versionUpdateBusy: 'An update is already running.', versionUpdateTimeout: 'The download timed out.',
@@ -81,7 +81,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       detail_auth_error: 'The request failed authentication or permission checks. Check sign-in and account access.',
       detail_service_unavailable: 'The model service is temporarily unavailable. Retry later or switch models.',
       detail_unknown: 'The model request failed, but the reported information does not identify a known cause.',
-      showSpeed: 'Generation speed', showRequestMetrics: 'Last request', showUsageActivity: 'By date', showModelUsage: 'By model', usageTooltipDelay: 'Hover tooltip delay', usageTooltipDelayTip: 'Wait 1 second before showing usage chart hover tooltips. Off by default (shows immediately).',
+      showSpeed: 'Generation speed', showRequestMetrics: 'Last request', showUsageCapsule: 'Show this capsule', showUsageCapsuleTip: 'Controls whether the usage capsule appears in the chat input bar; does not affect the persistent usage panels in the sidebar.', usageCapsule: 'Today’s usage', showUsageActivity: 'By date', showModelUsage: 'By model', usageTooltipDelay: 'Hover tooltip delay', usageTooltipDelayTip: 'Wait 1 second before showing usage chart hover tooltips. Off by default (shows immediately).',
       speedAnimation: 'Effects',
       saveFailed: 'Could not save. Please try again.',
       panelAuthFailed: 'This panel is not authorized and cannot display statistics. Close it and reopen agy-capsule from Antigravity. (S1)',
@@ -109,7 +109,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       outputTip: "Output of latest request",
       ttftTip: "First-token wait to total duration of the latest request.",
       totalTimeTip: "Request duration (TTFT + stream); excludes tool execution.",
-      appearanceSection: 'Global appearance', featuresSection: 'Features', sessionCapsuleSection: 'Session capsule', quotaCapsuleSection: 'Quota capsule', alertCapsuleSection: 'Alert capsule', chatWindowSection: 'Chat window', usageSection: 'Usage history',
+      appearanceSection: 'Global appearance', featuresSection: 'Features', sessionCapsuleSection: 'Session capsule', quotaCapsuleSection: 'Quota capsule', alertCapsuleSection: 'Alert capsule', chatWindowSection: 'Chat window', usageSection: 'Usage capsule',
       fxSliderSection: 'Effort slider', fxOrchestratorSection: 'Orchestrator capsule', fxPreviewSection: 'Live preview',
       effortMotion: 'Animation speed', motionFast: 'Fast', motionFull: 'Slow',
       effortTicks: 'Tier marks', ticksHighlight: 'Bright', ticksDim: 'Dim', ticksHidden: 'Hidden',
@@ -144,11 +144,17 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       petState_idle: 'Idle', petState_running: 'Working', petState_done: 'Done', petState_failed: 'Error', petState_sleeping: 'Asleep',
       pet_idle: 'Here with you', pet_running: 'Working on it…', pet_done: 'All done!', pet_failed: 'Something went wrong…', pet_sleeping: 'Asleep zzz',
       launchSection: 'Launch panel', launchPanel: 'Show launch panel on new conversations', launchPanelTip: 'A card above the input box on the New Conversation page: greeting, quota, usage and activity. Usage and activity read the same local conversation files as Usage history, only while the panel is on.',
-      launchWallpaper: 'Wallpaper', launchWallpaperPick: 'Choose image…', launchWallpaperRemove: 'Remove', launchWallpaperUnreadable: 'Can\'t read this image', launchWallpaperFailed: 'Could not save',
-      launchLayout: 'Layout', launchLayoutSide: 'Image left', launchLayoutOverlay: 'Image as background',
-      launchPanelWidth: 'Card width', launchWidthNarrow: 'Narrow', launchWidthWide: 'Wide', launchPanelHeight: 'Card height', launchHeightAuto: 'Short', launchHeightTall: 'Tall', launchImageWidth: 'Image size', launchImageSmall: 'Small', launchImageLarge: 'Large', launchImageFade: 'Edge fade', launchFadeNone: 'None', launchFadeFull: 'Wide', launchFocusY: 'Image focus', launchFocusTop: 'Top', launchFocusBottom: 'Bottom',
-      launchGreeting: 'Greeting', launchGreetingHint: 'Leave empty for "Good afternoon". Separate several with | to rotate daily. Use {period}, {weekday} or {date}.',
+      launchWallpaper: 'Wallpaper gallery', launchWallpaperPick: 'Add image / HTML…', launchWallpaperCrop: 'Adjust crop', launchWallpaperNone: 'None', launchWallpaperRemove: 'Remove', launchWallpaperLimit: 'Gallery is full (max 30)', launchWallpaperUnreadable: 'Can\'t read this file', launchWallpaperFailed: 'Could not save',
+      launchLayout: 'Info position', launchLayoutTopLeft: 'Top-left', launchLayoutBottomLeft: 'Bottom-left', launchLayoutTopRight: 'Top-right', launchLayoutBottomRight: 'Bottom-right',
+      launchArrangement: 'Arrangement', launchArrVertical: 'Vertical', launchArrCompact: 'Horizontal compact', launchArrFill: 'Horizontal fill',
+      launchStyle: 'Style', launchStyleGlass: 'Floating glass', launchStyleDock: 'Frosted dock', launchStyleSplit: 'Clean split',
+      launchHeaderStyle: 'Greeting style', launchHeaderPoster: 'Top-left poster', launchHeaderPosterBottom: 'Bottom-left poster', launchHeaderPosterTopRight: 'Top-right poster', launchHeaderPosterBottomRight: 'Bottom-right poster', launchHeaderPill: 'Bottom-left pill', launchHeaderPillBottomRight: 'Bottom-right pill', launchHeaderPillTopLeft: 'Top-left pill', launchHeaderPillTopRight: 'Top-right pill', launchHeaderInfoTop: 'Info header',
+      launchImageEdge: 'Image edge', launchEdgeCrisp: 'Crisp hairline', launchEdgeFrame: 'Inset frame',
+      launchPanelWidth: 'Card width', launchWidthNarrow: 'Narrow', launchWidthWide: 'Wide', launchPanelHeight: 'Card height', launchHeightAuto: 'Short', launchHeightTall: 'Tall', launchInfoWidth: 'Info width', launchImageSmall: 'Small', launchImageLarge: 'Large', launchFocusY: 'Image focus', launchFocusTop: 'Top', launchFocusBottom: 'Bottom',
+      launchCropTitle: 'Adjust wallpaper framing', launchCropHint: 'Drag to pan, scroll or slide to zoom', launchCropZoom: 'Zoom', launchCropReset: 'Reset', launchCropCancel: 'Cancel', launchCropSave: 'Apply',
+      launchGreeting: 'Greeting', launchGreetingHint: 'Greeting: leave empty for "Good afternoon". Separate several with | to rotate daily. Use {period}, {weekday} or {date}.',
       launchShowQuota: 'Quota', launchShowUsage: 'Usage', launchShowHeatmap: 'Activity', launchShowModels: 'Model share',
+      launchModelsStyle: 'Model share bar', launchModelsVertical: 'Vertical links', launchModelsHorizontal: 'Compact bar',
       lpFiveHours: '5h', lpWeekly: 'Week', lpResetsIn: 'resets in {t}', lpToday: 'Today', lpWeek: 'This week', lpCache: 'Cache', lpWeeks: 'Last {n} weeks', lpActive: '{d} active days',
       lpPaceAhead: '{n}% more left than an even pace', lpModels: 'Model share', lpPeriodWeek: 'Week', lpPeriodMonth: 'Month', lpPeriodAll: 'All', lpOtherModels: 'Other', lpNoUsage: 'No usage yet', lpPaceBehind: '{n}% less left than an even pace',
       fontFamily: 'Font', themeColor: 'Theme color', fontSourceHan: 'Noto Sans SC / Source Han', fontGoogleSans: 'Google Sans', fontSystem: 'System', fontCustom: 'Custom', fontPresets: 'Presets', customFont: 'Custom font', customLatinFont: 'Latin / Numbers', customCjkFont: 'Chinese (CJK)', customLatinFontPlaceholder: 'Optional, e.g. Inter, Google Sans', customCjkFontPlaceholder: 'Default: Noto Sans SC / Source Han',
@@ -191,7 +197,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       desktopPetTip: '在桌面显示可拖动的桌宠，用于查看会话状态或发起新对话。',
       notifyUpdates: '更新提醒', notifyUpdatesHelp: '自动查询 GitHub 并在侧栏提示新版本；关闭后不再后台检查。',
       versionCheck: '检查更新', versionChecking: '检查中…', versionUpToDate: '已是最新版本',
-      versionAvailable: '发现新版本', versionRelease: '版本说明', versionDismiss: '暂不更新', versionClose: '关闭提示',
+      versionAvailable: '发现新版本', versionChanges: '更新内容', versionRelease: '版本说明', versionDismiss: '暂不更新', versionClose: '关闭提示',
       versionUpdate: '更新', versionUpdating: '更新中…', versionUpdated: '更新完成，正在重新加载…',
       versionUpdateFailed: '更新失败', versionDownloadFailed: '下载失败', versionUpdateManual: '手动更新', versionRetry: '重试',
       versionUpdateBusy: '已有更新正在进行。', versionUpdateTimeout: '下载超时。',
@@ -241,7 +247,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       detail_auth_error: '本次请求未通过验证或权限检查，请检查登录状态和账号权限。',
       detail_service_unavailable: '模型服务暂不可用，可稍后重试或切换其他模型。',
       detail_unknown: '本次模型请求失败，但报告的信息不足以识别已知原因。',
-      showSpeed: '生成速度', showRequestMetrics: '最近请求', showUsageActivity: '按日期统计', showModelUsage: '按模型统计', usageTooltipDelay: '悬浮提示延迟', usageTooltipDelayTip: '开启后鼠标悬停在用量图表上需等待 1 秒才弹出提示卡片；默认关闭（立即显示）。',
+      showSpeed: '生成速度', showRequestMetrics: '最近请求', showUsageCapsule: '显示该胶囊', showUsageCapsuleTip: '决定输入框中是否显示用量胶囊，不影响侧栏的常驻显示。', usageCapsule: '今日用量', showUsageActivity: '按日期统计', showModelUsage: '按模型统计', usageTooltipDelay: '悬浮提示延迟', usageTooltipDelayTip: '开启后鼠标悬停在用量图表上需等待 1 秒才弹出提示卡片；默认关闭（立即显示）。',
       speedAnimation: '动效',
       saveFailed: '保存失败，请重试。',
       panelAuthFailed: '此面板未获授权，无法显示统计。请关闭侧栏，再从 Antigravity 中重新打开 agy-capsule。（S1）',
@@ -269,7 +275,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       outputTip: "最近一次请求输出",
       ttftTip: "首字等待耗时 – 单次请求总耗时（已包含首字等待）。",
       totalTimeTip: "请求总耗时（首字等待 + 流式输出，不含工具执行）。",
-      appearanceSection: '全局外观', featuresSection: '功能', sessionCapsuleSection: '会话胶囊', quotaCapsuleSection: '额度胶囊', alertCapsuleSection: '提醒胶囊', chatWindowSection: '聊天窗口', usageSection: '用量统计',
+      appearanceSection: '全局外观', featuresSection: '功能', sessionCapsuleSection: '会话胶囊', quotaCapsuleSection: '额度胶囊', alertCapsuleSection: '提醒胶囊', chatWindowSection: '聊天窗口', usageSection: '用量胶囊',
       fxSliderSection: '思考强度滑条', fxOrchestratorSection: 'Orchestrator 胶囊', fxPreviewSection: '实时预览',
       effortMotion: '动画速度', motionFast: '快速', motionFull: '慢速',
       effortTicks: '刻度点', ticksHighlight: '亮白显示', ticksDim: '全部同色', ticksHidden: '隐藏',
@@ -304,11 +310,17 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       petState_idle: '空闲', petState_running: '工作中', petState_done: '完成', petState_failed: '出错', petState_sleeping: '睡着',
       pet_idle: '在这儿陪你', pet_running: '正在努力…', pet_done: '完成啦！', pet_failed: '出错了…', pet_sleeping: '睡着了 zzz',
       launchSection: '启动面板', launchPanel: '新对话页显示启动面板', launchPanelTip: '在新对话页输入框上方显示一张卡片：问候、额度、用量和活跃度。用量与活跃度读取的本机对话文件与「用量统计」相同，只在面板开启时读取。',
-      launchWallpaper: '壁纸', launchWallpaperPick: '选择图片…', launchWallpaperRemove: '移除', launchWallpaperUnreadable: '无法读取这张图片', launchWallpaperFailed: '保存失败',
-      launchLayout: '布局', launchLayoutSide: '左图右文', launchLayoutOverlay: '图片作背景',
-      launchPanelWidth: '卡片宽度', launchWidthNarrow: '窄', launchWidthWide: '宽', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchImageWidth: '图片大小', launchImageSmall: '小', launchImageLarge: '大', launchImageFade: '边缘渐变', launchFadeNone: '无', launchFadeFull: '宽', launchFocusY: '图片位置', launchFocusTop: '顶部', launchFocusBottom: '底部',
-      launchGreeting: '问候语', launchGreetingHint: '留空则显示「下午好」等。用 | 分隔多条，每天轮换；可用 {时段} {星期} {日期}。',
+      launchWallpaper: '壁纸图库', launchWallpaperPick: '添加图片 / HTML…', launchWallpaperCrop: '调整构图', launchWallpaperNone: '无', launchWallpaperRemove: '移除', launchWallpaperLimit: '图库已满（最多 30 项）', launchWallpaperUnreadable: '无法读取这个文件', launchWallpaperFailed: '保存失败',
+      launchLayout: '信息位置', launchLayoutTopLeft: '左上', launchLayoutBottomLeft: '左下', launchLayoutTopRight: '右上', launchLayoutBottomRight: '右下',
+      launchArrangement: '排列方式', launchArrVertical: '竖排', launchArrCompact: '横排紧凑', launchArrFill: '横排填充',
+      launchStyle: '图文风格', launchStyleGlass: '悬浮毛玻璃', launchStyleDock: '半透融合', launchStyleSplit: '图文分割',
+      launchHeaderStyle: '问候样式', launchHeaderPoster: '左上无框海报', launchHeaderPosterBottom: '左下无框海报', launchHeaderPosterTopRight: '右上无框海报', launchHeaderPosterBottomRight: '右下无框海报', launchHeaderPill: '左下短胶囊', launchHeaderPillBottomRight: '右下短胶囊', launchHeaderPillTopLeft: '左上短胶囊', launchHeaderPillTopRight: '右上短胶囊', launchHeaderInfoTop: '信息区顶栏',
+      launchImageEdge: '边缘样式', launchEdgeCrisp: '锐利微线', launchEdgeFrame: '装裱画框',
+      launchPanelWidth: '卡片宽度', launchWidthNarrow: '窄', launchWidthWide: '宽', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchInfoWidth: '信息栏宽度', launchImageSmall: '小', launchImageLarge: '大', launchFocusY: '图片位置', launchFocusTop: '顶部', launchFocusBottom: '底部',
+      launchCropTitle: '调整壁纸构图', launchCropHint: '拖拽平移，滚轮或滑块缩放', launchCropZoom: '缩放', launchCropReset: '重置', launchCropCancel: '取消', launchCropSave: '确定',
+      launchGreeting: '问候语', launchGreetingHint: '问候语：留空则显示「下午好」等。用 | 分隔多条，每天轮换；可用 {时段} {星期} {日期}。',
       launchShowQuota: '额度', launchShowUsage: '用量', launchShowHeatmap: '活跃度', launchShowModels: '模型占比',
+      launchModelsStyle: '占比样式', launchModelsVertical: '竖条连线', launchModelsHorizontal: '横条紧凑',
       lpFiveHours: '5h', lpWeekly: '本周', lpResetsIn: '{t} 后重置', lpToday: '今日', lpWeek: '本周', lpCache: '缓存', lpWeeks: '近 {n} 周', lpActive: '活跃 {d} 天',
       lpPaceAhead: '比匀速参考多剩 {n}%', lpModels: '模型占比', lpPeriodWeek: '周', lpPeriodMonth: '月', lpPeriodAll: '全部', lpOtherModels: '其他', lpNoUsage: '暂无记录', lpPaceBehind: '比匀速参考少剩 {n}%',
       fontFamily: '字体', themeColor: '主题色', fontSourceHan: '思源黑体 / Noto', fontGoogleSans: 'Google Sans', fontSystem: '系统默认', fontCustom: '自定义', fontPresets: '预设', customFont: '自定义中英文字体', customLatinFont: '英文 / 数字', customCjkFont: '中文', customLatinFontPlaceholder: '留空跟随默认，如 Inter, Google Sans', customCjkFontPlaceholder: '留空默认 Noto Sans SC / 思源黑体',
@@ -351,7 +363,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       desktopPetTip: '在桌面顯示可拖曳的桌寵，用於查看會話狀態或開啟新對話。',
       notifyUpdates: '更新提醒', notifyUpdatesHelp: '自動查詢 GitHub 並在側欄提示新版本；關閉後不再於背景檢查。',
       versionCheck: '檢查更新', versionChecking: '檢查中…', versionUpToDate: '已是最新版本',
-      versionAvailable: '發現新版本', versionRelease: '版本說明', versionDismiss: '暫不更新', versionClose: '關閉提示',
+      versionAvailable: '發現新版本', versionChanges: '更新內容', versionRelease: '版本說明', versionDismiss: '暫不更新', versionClose: '關閉提示',
       versionUpdate: '更新', versionUpdating: '更新中…', versionUpdated: '更新完成，正在重新載入…',
       versionUpdateFailed: '更新失敗', versionDownloadFailed: '下載失敗', versionUpdateManual: '手動更新', versionRetry: '重試',
       versionUpdateBusy: '已有更新正在進行。', versionUpdateTimeout: '下載逾時。',
@@ -401,7 +413,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       detail_auth_error: '本次請求未通過驗證或權限檢查，請檢查登入狀態和帳號權限。',
       detail_service_unavailable: '模型服務暫不可用，可稍後重試或切換其他模型。',
       detail_unknown: '本次模型請求失敗，但回報的資訊不足以識別已知原因。',
-      showSpeed: '生成速度', showRequestMetrics: '最近請求', showUsageActivity: '依日期統計', showModelUsage: '依模型統計', usageTooltipDelay: '懸浮提示延遲', usageTooltipDelayTip: '開啟後滑鼠懸停在用量圖表上需等待 1 秒才彈出提示卡片；預設關閉（立即顯示）。',
+      showSpeed: '生成速度', showRequestMetrics: '最近請求', showUsageCapsule: '顯示該膠囊', showUsageCapsuleTip: '決定輸入框中是否顯示用量膠囊，不影響側欄的常駐顯示。', usageCapsule: '今日用量', showUsageActivity: '依日期統計', showModelUsage: '依模型統計', usageTooltipDelay: '懸浮提示延遲', usageTooltipDelayTip: '開啟後滑鼠懸停在用量圖表上需等待 1 秒才彈出提示卡片；預設關閉（立即顯示）。',
       speedAnimation: '動效',
       saveFailed: '儲存失敗，請重試。',
       panelAuthFailed: '此面板未獲授權，無法顯示統計。請關閉側欄，再從 Antigravity 中重新開啟 agy-capsule。（S1）',
@@ -429,7 +441,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       outputTip: "最近一次請求輸出",
       ttftTip: "首字等待耗時 – 單次請求總耗時（已包含首字等待）。",
       totalTimeTip: "請求總耗時（首字等待 + 串流輸出，不含工具執行）。",
-      appearanceSection: '全域外觀', featuresSection: '功能', sessionCapsuleSection: '會話膠囊', quotaCapsuleSection: '額度膠囊', alertCapsuleSection: '提醒膠囊', chatWindowSection: '聊天視窗', usageSection: '用量統計',
+      appearanceSection: '全域外觀', featuresSection: '功能', sessionCapsuleSection: '會話膠囊', quotaCapsuleSection: '額度膠囊', alertCapsuleSection: '提醒膠囊', chatWindowSection: '聊天視窗', usageSection: '用量膠囊',
       fxSliderSection: '思考強度滑條', fxOrchestratorSection: 'Orchestrator 膠囊', fxPreviewSection: '即時預覽',
       effortMotion: '動畫速度', motionFast: '快速', motionFull: '慢速',
       effortTicks: '刻度點', ticksHighlight: '亮白顯示', ticksDim: '全部同色', ticksHidden: '隱藏',
@@ -464,11 +476,17 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       petState_idle: '閒置', petState_running: '工作中', petState_done: '完成', petState_failed: '出錯', petState_sleeping: '睡著',
       pet_idle: '在這兒陪你', pet_running: '正在努力…', pet_done: '完成啦！', pet_failed: '出錯了…', pet_sleeping: '睡著了 zzz',
       launchSection: '啟動面板', launchPanel: '新對話頁顯示啟動面板', launchPanelTip: '在新對話頁輸入框上方顯示一張卡片：問候、額度、用量和活躍度。用量與活躍度讀取的本機對話檔案與「用量統計」相同，只在面板開啟時讀取。',
-      launchWallpaper: '桌布', launchWallpaperPick: '選擇圖片…', launchWallpaperRemove: '移除', launchWallpaperUnreadable: '無法讀取這張圖片', launchWallpaperFailed: '儲存失敗',
-      launchLayout: '版面', launchLayoutSide: '左圖右文', launchLayoutOverlay: '圖片作背景',
-      launchPanelWidth: '卡片寬度', launchWidthNarrow: '窄', launchWidthWide: '寬', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchImageWidth: '圖片大小', launchImageSmall: '小', launchImageLarge: '大', launchImageFade: '邊緣漸層', launchFadeNone: '無', launchFadeFull: '寬', launchFocusY: '圖片位置', launchFocusTop: '頂部', launchFocusBottom: '底部',
-      launchGreeting: '問候語', launchGreetingHint: '留空則顯示「下午好」等。用 | 分隔多條，每天輪換；可用 {時段} {星期} {日期}。',
+      launchWallpaper: '桌布圖庫', launchWallpaperPick: '新增圖片 / HTML…', launchWallpaperCrop: '調整構圖', launchWallpaperNone: '無', launchWallpaperRemove: '移除', launchWallpaperLimit: '圖庫已滿（最多 30 項）', launchWallpaperUnreadable: '無法讀取這個檔案', launchWallpaperFailed: '儲存失敗',
+      launchLayout: '資訊位置', launchLayoutTopLeft: '左上', launchLayoutBottomLeft: '左下', launchLayoutTopRight: '右上', launchLayoutBottomRight: '右下',
+      launchArrangement: '排列方式', launchArrVertical: '豎排', launchArrCompact: '橫排緊湊', launchArrFill: '橫排填滿',
+      launchStyle: '圖文風格', launchStyleGlass: '懸浮毛玻璃', launchStyleDock: '半透融合', launchStyleSplit: '圖文分割',
+      launchHeaderStyle: '問候樣式', launchHeaderPoster: '左上無框海報', launchHeaderPosterBottom: '左下無框海報', launchHeaderPosterTopRight: '右上無框海報', launchHeaderPosterBottomRight: '右下無框海報', launchHeaderPill: '左下短膠囊', launchHeaderPillBottomRight: '右下短膠囊', launchHeaderPillTopLeft: '左上短膠囊', launchHeaderPillTopRight: '右上短膠囊', launchHeaderInfoTop: '資訊區頂欄',
+      launchImageEdge: '邊緣樣式', launchEdgeCrisp: '銳利微線', launchEdgeFrame: '裝裱畫框',
+      launchPanelWidth: '卡片寬度', launchWidthNarrow: '窄', launchWidthWide: '寬', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchInfoWidth: '資訊欄寬度', launchImageSmall: '小', launchImageLarge: '大', launchFocusY: '圖片位置', launchFocusTop: '頂部', launchFocusBottom: '底部',
+      launchCropTitle: '調整桌布構圖', launchCropHint: '拖曳平移，滾輪或滑桿縮放', launchCropZoom: '縮放', launchCropReset: '重設', launchCropCancel: '取消', launchCropSave: '確定',
+      launchGreeting: '問候語', launchGreetingHint: '問候語：留空則顯示「下午好」等。用 | 分隔多條，每天輪換；可用 {時段} {星期} {日期}。',
       launchShowQuota: '額度', launchShowUsage: '用量', launchShowHeatmap: '活躍度', launchShowModels: '模型佔比',
+      launchModelsStyle: '佔比樣式', launchModelsVertical: '豎條連線', launchModelsHorizontal: '橫條緊湊',
       lpFiveHours: '5h', lpWeekly: '本週', lpResetsIn: '{t} 後重設', lpToday: '今日', lpWeek: '本週', lpCache: '快取', lpWeeks: '近 {n} 週', lpActive: '活躍 {d} 天',
       lpPaceAhead: '比勻速參考多剩 {n}%', lpModels: '模型佔比', lpPeriodWeek: '週', lpPeriodMonth: '月', lpPeriodAll: '全部', lpOtherModels: '其他', lpNoUsage: '暫無紀錄', lpPaceBehind: '比勻速參考少剩 {n}%',
       fontFamily: '字體', themeColor: '主題色', fontSourceHan: '思源黑體 / Noto', fontGoogleSans: 'Google Sans', fontSystem: '系統預設', fontCustom: '自訂', fontPresets: '預設', customFont: '自訂中英文字體', customLatinFont: '英文 / 數字', customCjkFont: '中文', customLatinFontPlaceholder: '留空跟隨預設，如 Inter, Google Sans', customCjkFontPlaceholder: '留空預設 Noto Sans SC / 思源黑體',
@@ -706,11 +724,19 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     const activeFraction = weeklyBucket && Math.round(weeklyBucket.remainingFraction * 100) <= 0 ? 0 : activeBucket?.remainingFraction;
     return activeBucket ? quotaColor(activeFraction) : 'var(--muted-foreground, #8e8e93)';
   }
-  function quotaStaleNote(at, prefs = {}) {
-    if (!Number.isFinite(at)) return '';
+  function quotaStaleNote(at, prefs = {}, paused = false) {
     const lang = prefs?.language || 'en';
-    const label = lang.startsWith('zh') ? '上次更新' : 'Last updated';
-    return label + ' ' + new Date(at).toLocaleTimeString(lang, { hour12: false });
+    const hasAt = Number.isFinite(at) && at > 0;
+    const timePart = hasAt
+      ? (lang.startsWith('zh') ? '上次更新 ' : 'Last updated ') + new Date(at).toLocaleTimeString(lang, { hour12: false })
+      : '';
+    if (paused) {
+      const pausedText = lang === 'zh-TW' ? '已暫停 · 點擊重試'
+        : lang.startsWith('zh') ? '已暂停 · 点击重试'
+        : 'Paused · click to retry';
+      return timePart ? pausedText + ' · ' + timePart : pausedText;
+    }
+    return timePart;
   }
   function quotaView(groups = [], prefs = {}, t = dictionaries.en, now = Date.now()) {
     if (!Array.isArray(groups) || groups.length === 0) return [];

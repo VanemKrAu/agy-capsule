@@ -5,7 +5,8 @@ import { request } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createVersionChecker, compareVersions, CURRENT_VERSION, VERSION_ROUTE } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
+import { createVersionChecker, compareVersions, CURRENT_VERSION, VERSION_ROUTE, parseReleaseSummary, selectReleaseSummary, parseReleasesAtom } from '../agy-capsule/sidecars/agy_capsule/version_check.mjs';
+import { buildRuntimeBundle } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
 import { createVersionPanel } from '../agy-capsule/sidecars/agy_capsule/version_ui.mjs';
 import { createSettingsStore } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
 import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
@@ -222,7 +223,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   assert.doesNotMatch(UI_HTML, /setting-notify-updates|data-setting-card="notifyUpdates"|version-setting-help/);
   assert.ok(UI_HTML.includes(`id="version-number">v${CURRENT_VERSION}</strong>`));
   assert.match(UI_HTML, /class="pv-swatch" id="version-notify" aria-pressed="true" data-active="true"/);
-  assert.match(UI_HTML, /role="status" aria-atomic="true">\s*<strong id="version-available"><\/strong>\s*<p class="version-feedback" id="version-status">/);
+  assert.match(UI_HTML, /class="version-head" role="status" aria-atomic="true">\s*<strong id="version-available"><\/strong>\s*<a class="version-link" id="version-release"[^>]*><\/a>\s*<p class="version-feedback" id="version-status">/);
   assert.match(UI_HTML, /id="version-release" target="_blank" rel="noopener noreferrer"/);
   nodes.release.dataset.releasesUrl = 'https://github.com/Lumidarin/agy-capsule/releases';
   assert.doesNotMatch(UI_HTML, /id="version-instructions"/);
@@ -256,7 +257,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   assert.equal(nodes.notify.dataset.active, 'true');
   assert.equal(nodes.notify.attributes['aria-pressed'], 'true');
   await panel.checkAutomatically();
-  assert.equal(nodes.available.textContent, 'Update available:\u00a01.0.0 → 2.0.0');
+  assert.equal(nodes.available.textContent, '1.0.0 → 2.0.0');
   assert.equal(nodes.release.href, update.releaseUrl);
   assert.deepEqual(installs, [], 'a background version check does not start an install');
   nodes.dismiss.click();
@@ -289,7 +290,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   await manual;
   assert.equal(nodes.check.textContent, '检查更新');
   assert.equal(nodes.notice.hidden, false);
-  assert.equal(nodes.available.textContent, '发现新版本:\u00a01.0.0 → 2.0.0');
+  assert.equal(nodes.available.textContent, '1.0.0 → 2.0.0');
   assert.equal(nodes.update.textContent, '更新');
   setLanguage('zh-TW', false);
   assert.equal(root.lang, 'zh-TW');
@@ -466,4 +467,91 @@ test('installed SDK serves version checks over loopback only and requires an aut
   const requestFresh = await sendVersionRequest(port, 'POST', token, VERSION_ROUTE, { mode: 'manual', fresh: true });
   assert.equal(requestFresh.code, 200);
   assert.equal(externalRequests, 1, 'sequential manual requests share the short cache; only the installer can bypass it');
+});
+
+test('parseReleaseSummary extracts localized bilingual notes and attaches them to version results', async () => {
+  const body = [
+    '### 中文',
+    '',
+    '- **底部更新胶囊**：',
+    '  - 在底栏最右新增更新提醒胶囊（f85360a）。',
+    '- **启动加速**：预热缓存并消除分块闪烁。',
+    '',
+    '### English',
+    '',
+    '- **Footer update capsule**:',
+    '  - Added an update reminder capsule at the rightmost end of the footer (f85360a).',
+    '- **Faster launch**: Pre-warmed caches to prevent piecewise rendering.',
+  ].join('\n');
+  const summary = parseReleaseSummary(body);
+  assert.equal(summary.zh.length, 2);
+  assert.equal(summary.zh[0].title, '底部更新胶囊');
+  assert.equal(summary.zh[0].detail, '在底栏最右新增更新提醒胶囊。');
+  assert.equal(summary.en.length, 2);
+  assert.equal(summary.en[0].title, 'Footer update capsule');
+  assert.equal(summary.en[0].detail, 'Added an update reminder capsule at the rightmost end of the footer.');
+  assert.deepEqual(selectReleaseSummary(summary, 'zh-CN'), summary.zh);
+  assert.deepEqual(selectReleaseSummary(summary, 'zh-TW'), summary.zh);
+  assert.deepEqual(selectReleaseSummary(summary, 'en'), summary.en);
+  assert.equal(parseReleaseSummary(''), null);
+
+  const check = createVersionChecker({
+    currentVersion: '1.6.8', getPrefs: () => ({ notifyUpdates: true }),
+    fetchImpl: async () => Response.json({ tag_name: 'v1.6.9', body }),
+  });
+  const res = await check('manual');
+  assert.equal(res.status, 'update');
+  assert.deepEqual(res.releaseSummary, summary);
+});
+
+test('runtime bundle places grpUpdate logically rightmost after grpError with sidebar-equivalent controls', () => {
+  const { code } = buildRuntimeBundle(1);
+  assert.doesNotThrow(() => new Function(code));
+  const errIdx = code.indexOf('data-el="grpError"');
+  const updIdx = code.indexOf('data-el="grpUpdate"');
+  assert.ok(errIdx > 0 && updIdx > errIdx, 'grpUpdate is placed logically rightmost after grpError');
+  for (const attr of ['data-upd="update"', 'data-upd="dismiss"', 'data-upd="check"', 'data-upd="notify"',
+    'data-upd="release"', 'data-upd="copy-diagnostics"', 'data-upd="copy-prompt"', 'data-upd="summary-list"']) {
+    assert.ok(code.includes(attr), 'footer update popover includes ' + attr);
+  }
+  assert.ok(code.includes('applyUpdateState'));
+  assert.ok(code.includes('ackUpdateAction'));
+});
+
+test('version checker falls back to releases.atom when api.github.com is rate-limited', async () => {
+  const atomXml = `<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <link rel="alternate" type="text/html" href="https://github.com/Lumidarin/agy-capsule/releases/tag/v1.7.0-beta.1"/>
+        <content type="html">&lt;p&gt;Prerelease&lt;/p&gt;</content>
+      </entry>
+      <entry>
+        <link rel="alternate" type="text/html" href="https://github.com/Lumidarin/agy-capsule/releases/tag/v1.6.9"/>
+        <content type="html">&lt;h3&gt;中文&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;更新提醒&lt;/strong&gt;：&lt;ul&gt;&lt;li&gt;支持 Atom 回退（abc1234）。&lt;/li&gt;&lt;/ul&gt;&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;English&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Update alerts&lt;/strong&gt;:&lt;ul&gt;&lt;li&gt;Added Atom fallback (abc1234).&lt;/li&gt;&lt;/ul&gt;&lt;/li&gt;&lt;/ul&gt;</content>
+      </entry>
+    </feed>`;
+  const parsed = parseReleasesAtom(atomXml);
+  assert.equal(parsed.latest.version, '1.6.9');
+  assert.equal(parsed.releaseSummary.zh[0].title, '更新提醒');
+  assert.equal(parsed.releaseSummary.zh[0].detail, '支持 Atom 回退。');
+  assert.equal(parsed.releaseSummary.en[0].title, 'Update alerts');
+  assert.equal(parsed.releaseSummary.en[0].detail, 'Added Atom fallback.');
+
+  const urls = [];
+  const check = createVersionChecker({
+    currentVersion: '1.6.8',
+    getPrefs: () => ({ notifyUpdates: true }),
+    atomFallback: true,
+    fetchImpl: async url => {
+      urls.push(url);
+      if (url.includes('api.github.com')) return new Response('', { status: 403, headers: { 'X-RateLimit-Remaining': '0' } });
+      return new Response(atomXml, { status: 200, headers: { 'Content-Type': 'application/atom+xml' } });
+    },
+  });
+  const res = await check('auto');
+  assert.equal(res.status, 'update');
+  assert.equal(res.latestVersion, '1.6.9');
+  assert.equal(res.releaseSummary.zh[0].title, '更新提醒');
+  assert.equal(urls.length, 2);
+  assert.ok(urls[1].endsWith('/releases.atom'));
 });

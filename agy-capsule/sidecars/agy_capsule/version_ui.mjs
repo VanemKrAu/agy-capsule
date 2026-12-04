@@ -13,6 +13,8 @@ export function createVersionPanel(root, check, saveSettings, install, now = Dat
   const promptButton = get('copy-prompt');
   const copyStatus = get('copy-status');
   const diagnosticsField = get('diagnostics');
+  const summaryList = get('summary');
+  const escHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let t = {}, enabled = false, nextAutoAt = 0;
   let autoBusy = false, manualBusy = false, manualResult, update, dismissed;
   let revision = 0, installResult;
@@ -82,8 +84,25 @@ export function createVersionPanel(root, check, saveSettings, install, now = Dat
       checking: t.versionChecking, current: t.versionUpToDate, 'check-error': t.versionCheckFailed,
       updating: t.versionUpdating, updated: t.versionUpdated,
       error: downloadFailed ? t.versionDownloadFailed : t.versionUpdateFailed,
-      available: showUpdate ? t.versionAvailable + ':\u00a0' + update.currentVersion + ' → ' + update.latestVersion : '',
+      available: showUpdate ? update.currentVersion + ' → ' + update.latestVersion : '',
     })[state] || '');
+    if (summaryList) {
+      const summaryMap = showUpdate ? update.releaseSummary : null;
+      const lang = root.lang || 'en';
+      const items = summaryMap && typeof summaryMap === 'object'
+        ? (lang === 'zh-TW' ? (summaryMap['zh-TW'] || summaryMap.zh || summaryMap.default || summaryMap.en)
+          : String(lang).startsWith('zh') ? (summaryMap.zh || summaryMap['zh-TW'] || summaryMap.default || summaryMap.en)
+          : (summaryMap.en || summaryMap.default || summaryMap.zh || summaryMap['zh-TW'])) || []
+        : [];
+      const showSummary = showUpdate && Array.isArray(items) && items.length > 0;
+      summaryList.hidden = !showSummary;
+      if (showSummary) {
+        const html = items.map(item =>
+          `<li class="version-summary-item">${item.title ? `<span class="version-summary-title">${escHtml(item.title)}</span>` : ''}${item.detail ? `<span class="version-summary-detail">${escHtml(item.detail)}</span>` : ''}</li>`
+        ).join('');
+        if (summaryList.innerHTML !== html) summaryList.innerHTML = html;
+      }
+    }
   }
   function sync(prefs, labels) {
     t = labels;
