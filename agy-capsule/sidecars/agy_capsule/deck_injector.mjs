@@ -380,9 +380,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .dk-grp {
           display: inline-flex;
           align-items: center;
-          /* Popovers are placed by JS relative to their group: context and
-             quota start at the strip's left edge but always reach their own
-             capsule's right edge; the error panel right-aligns to its capsule. */
+          /* Popovers are centered over their own capsule by JS and clamped to
+             the visible container bounds. */
           position: relative;
         }
         #deck-metrics-strip .dk-pill {
@@ -1304,11 +1303,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       const width = pop?.getBoundingClientRect().width;
       if (!width) return;
       const pill = grp.querySelector('.dk-pill').getBoundingClientRect();
-      const firstGrp = [...root.querySelectorAll('.dk-grp')].find(node => !node.hidden && node.getBoundingClientRect().width > 0);
-      const stripLeft = (firstGrp || root).getBoundingClientRect().left;
-      let left = Math.max(stripLeft, pill.right - width);
-      left = Math.max(minLeft, Math.min(left, maxRight - width));
-      pop.style.left = (useTopLayer ? left : left - grp.getBoundingClientRect().left) + 'px';
+      const centeredLeft = pill.left + (pill.width - width) / 2;
+      const left = Math.max(minLeft, Math.min(centeredLeft, maxRight - width));
+      pop.style.left = Math.round(useTopLayer ? left : left - grp.getBoundingClientRect().left) + 'px';
       if (useTopLayer) pop.style.bottom = (innerHeight - pill.top + 8) + 'px';
     };
     for (const grp of groups) {

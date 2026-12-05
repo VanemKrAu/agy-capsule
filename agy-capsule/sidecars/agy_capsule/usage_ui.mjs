@@ -75,7 +75,7 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   const breakdownRows = (bucket, t) => [
     { label: t.usageUncached, value: exact(bucket.uncached) },
     { label: t.usageCacheRead, value: exact(bucket.cacheRead) },
-    { label: t.usageCacheWrite, value: exact(bucket.cacheWrite) },
+    ...(bucket.cacheWrite > 0 ? [{ label: t.usageCacheWrite, value: exact(bucket.cacheWrite) }] : []),
     { label: t.usageOutput, value: exact(bucket.output) },
   ];
   const tipAttr = spec => ` data-usage-tip="${escapeHtml(JSON.stringify(spec))}"`;

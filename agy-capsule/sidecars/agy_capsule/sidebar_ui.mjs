@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 173;
+export const PANEL_VERSION = 174;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -1541,6 +1541,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     ])}
     ${renderCheckCard({ id: 'setting-hide-unavailable-quota', key: 'hideUnavailableQuota', checked: DEFAULT_SETTINGS.hideUnavailableQuota })}
     ${renderCheckCard({ id: 'setting-highlight-active-model', key: 'highlightActiveModel', checked: false })}
+    ${!ide ? renderCheckCard({ id: 'setting-export-quota-json', key: 'exportQuotaJson', tip: 'exportQuotaJsonTip', checked: DEFAULT_SETTINGS.exportQuotaJson }) : ''}
 
     <div class="settings-scope" data-settings-scope="usage" data-i18n="usageSection"></div>
     ${renderCheckCard({ id: 'setting-usage-capsule', helpId: 'usage-capsule', key: 'showUsageCapsule', tip: 'showUsageCapsuleTip', checked: DEFAULT_SETTINGS.showUsageCapsule })}

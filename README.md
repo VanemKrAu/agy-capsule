@@ -55,6 +55,8 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 ☑ **隐藏不存在的配额窗口**：例如 AI Pro 用户的 Argon 池没有 5 小时额度，会被隐藏掉。
 
+☐ **导出配额 JSON 供外部工具使用**（桌面版，默认关闭）：开启时若已有成功缓存，立即导出该快照（保留原始测量时间）；否则等待下一次正常刷新。之后，在原有额度刷新成功时将各额度池最近一次测得的 5h / Week 已用百分比、已知重置时间与更新时间原子写入 `~/.gemini/config/agy-capsule/quota-export.json`（Windows：`%USERPROFILE%\.gemini\config\agy-capsule\quota-export.json`）。不新增轮询、网络请求或账号信息，不上传文件。配额未返回或读取失败时不会把上次快照冒充新数据；关闭后移除导出文件。可在 [Mac Island & Dock](https://island.caliberda.com.br/ai/mac-island-help.md) 3.3+ 的 AI usage / Custom (JSON file) 中选择该文件。Antigravity 不活跃或退出时，JSON 可能陈旧；HUD 可能自行按重置时间推算额度，并非实时查询。关闭导出后也请关闭 HUD 的该数据源。感谢 @ffainy 的 [Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36) 建议。
+
 ## 报错与首字等待提醒
 
 共用底栏第三胶囊（同时触发时优先显示请求失败）：

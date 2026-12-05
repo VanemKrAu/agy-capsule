@@ -408,22 +408,23 @@ export const LAUNCH_PANEL_CSS = `
 *{box-sizing:border-box}
 .lp{--lp-gem:#4f86e8;--lp-cla:#d0843f;--lp-oth:#3aa67c;--lp-track:rgba(20,24,32,.08);--lp-muted:rgba(34,37,43,.66);--lp-line:rgba(20,24,32,.1);
   position:relative;display:grid;border-radius:20px;overflow:hidden;color:var(--lp-fg);font-size:12.5px;line-height:1.45;
-  background:var(--lp-tint);
+  background:var(--lp-bg);
   box-shadow:0 18px 50px -24px rgba(40,30,90,.35),0 0 0 1px var(--lp-line);
   animation:lp-in .16s cubic-bezier(.16,1,.3,1)}
 @keyframes lp-in{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-@media(prefers-reduced-motion:reduce){.lp{animation:none}}
+@media(prefers-reduced-motion:reduce){.lp{animation:none}.img-html{transition:none}}
 .lp.dark{--lp-gem:#7fa8f5;--lp-cla:#e39c5c;--lp-oth:#5cc09a;--lp-track:rgba(255,255,255,.1);--lp-muted:rgba(230,232,236,.64);--lp-line:rgba(255,255,255,.09)}
 .lp.st-glass,.lp.st-dock{grid-template-columns:1fr}
 .lp.st-split.dir-right{grid-template-columns:minmax(0,1fr) var(--lp-infow)}
 .lp.st-split.dir-left{grid-template-columns:var(--lp-infow) minmax(0,1fr)}
 .lp.st-split.dir-bottom{grid-template-columns:1fr;grid-template-rows:minmax(148px,1fr) auto}
 .lp.st-split.dir-top{grid-template-columns:1fr;grid-template-rows:auto minmax(148px,1fr)}
-.lp.bare{grid-template-columns:1fr}
+.lp.bare{grid-template-columns:1fr;background:var(--lp-tint)}
 .img{position:relative;overflow:hidden}
 .img-box{position:absolute;inset:0;overflow:hidden}
 .img-in{position:absolute;inset:0;background-repeat:no-repeat;background-size:cover;will-change:transform}
-.img-html{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;display:block}
+.img-html{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;display:block;opacity:0;transition:opacity .16s ease-out}
+.img-html.is-ready{opacity:1}
 .img-overlay{position:absolute;inset:0;pointer-events:none;z-index:2}
 .img-scrim{position:absolute;inset:0;pointer-events:none;z-index:1}
 .img-poster{position:absolute;left:14px;right:14px;z-index:2;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}
@@ -573,7 +574,9 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
   let host = null, scope = null, restorePosition = null, rendered = '', footers = [], resize = null;
   let pageObserver = null, checkQueued = false, hiddenNative = [], modelPeriod = 'week';
   let rootLp = null, imgEl = null, imgInEl = null, imgOverlayEl = null, scrimEl = null, uiWrapEl = null, tipEl = null, tipTarget = null;
-  let htmlFrame = null, htmlFrameKey = '';
+  let htmlFrame = null, htmlFrameKey = '', htmlRevealTimer = 0;
+  let htmlSrcdocCache = { key: '', html: '' };
+  let settleRaf = 0, settleTries = 0;
   const tints = new Map();
   let analyzing = '';
   const tipAttr = spec => ` data-lp-tip="${esc(JSON.stringify(spec))}"`;
@@ -630,6 +633,13 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder('utf-8').decode(bytes);
   };
+  const decodedHtmlFor = (key, url) => {
+    if (htmlSrcdocCache.key === key) return htmlSrcdocCache.html;
+    const comma = url.indexOf(',');
+    const html = comma >= 0 ? decodeBase64Utf8(url.slice(comma + 1)) : '';
+    htmlSrcdocCache = { key, html };
+    return html;
+  };
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const mix = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
   const rgb = a => `rgb(${a.join(',')})`;
@@ -663,13 +673,49 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       el.style.visibility = 'hidden';
     }
   };
+  let htmlFrameVisible = true;
+  const syncHtmlFrameVisibility = visible => {
+    htmlFrameVisible = Boolean(visible);
+    try {
+      htmlFrame?.contentWindow?.postMessage({ type: 'agy-wp-visibility', visible: htmlFrameVisible && !document.hidden }, '*');
+    } catch {}
+  };
+  const clearHtmlReveal = () => {
+    if (htmlRevealTimer) { clearTimeout(htmlRevealTimer); htmlRevealTimer = 0; }
+  };
+  const cancelSettle = () => {
+    if (settleRaf) { cancelAnimationFrame(settleRaf); settleRaf = 0; }
+    settleTries = 0;
+  };
+  const scheduleSettle = () => {
+    if (settleRaf || settleTries >= 8) return;
+    settleTries += 1;
+    settleRaf = requestAnimationFrame(() => {
+      settleRaf = 0;
+      if (!view) return;
+      try { footers = findFooters(); } catch { footers = []; }
+      render();
+    });
+  };
+  // Park the panel in-place while leaving New Conversation on the same scope so
+  // live HTML5 wallpapers stay decoded and resume instantaneously on return.
+  const hide = (keepSettle = false) => {
+    if (!keepSettle) cancelSettle();
+    hideTip();
+    if (host) host.style.display = 'none';
+    syncHtmlFrameVisibility(false);
+    showNative();
+  };
   const remove = () => {
+    cancelSettle();
+    clearHtmlReveal();
     showNative();
     resize?.disconnect();
     resize = null;
     htmlFrame?.remove();
     htmlFrame = null;
     htmlFrameKey = '';
+    htmlFrameVisible = true;
     rootLp = imgEl = imgInEl = imgOverlayEl = scrimEl = uiWrapEl = tipEl = tipTarget = null;
     host?.remove();
     host = null;
@@ -732,9 +778,16 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     }
     return matchMedia('(prefers-color-scheme: dark)').matches ? [26, 27, 30] : [255, 255, 255];
   };
+  const newConversationBox = () => {
+    for (const box of document.querySelectorAll('[data-testid="agent-input-box"]')) {
+      if (box.closest('[data-testid="conversation-view"], [data-side-panel-composer], [data-testid="subagent-tab-composer"], [data-testid="side-question-tab-content"], [data-testid="voice-dock-composer"]')) continue;
+      if (box.closest('[data-media-drop-scope]')) return box;
+    }
+    return null;
+  };
   const surface = () => {
     const item = footers.find(entry => !entry.hasView && entry.primary) || footers.find(entry => !entry.hasView);
-    const box = item?.footer.closest('[data-testid="agent-input-box"]');
+    const box = item?.footer.closest('[data-testid="agent-input-box"]') || newConversationBox();
     const owner = box?.closest('[data-media-drop-scope]');
     return box && owner ? { box, owner } : null;
   };
@@ -917,17 +970,29 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
         imgInEl.style.transform = zoom !== 1 ? `scale(${zoom.toFixed(3)})` : '';
         imgInEl.style.transformOrigin = `${fx}% ${fy}%`;
         if (htmlFrameKey !== wallpaper.key) {
+          clearHtmlReveal();
           htmlFrame?.remove();
           htmlFrame = document.createElement('iframe');
           htmlFrame.className = 'img-html';
           htmlFrame.setAttribute('sandbox', 'allow-scripts');
           htmlFrame.setAttribute('referrerpolicy', 'no-referrer');
-          const comma = wallpaper.url.indexOf(',');
-          htmlFrame.srcdoc = comma >= 0 ? decodeBase64Utf8(wallpaper.url.slice(comma + 1)) : '';
-          imgInEl.appendChild(htmlFrame);
+          const frame = htmlFrame;
+          const reveal = () => {
+            if (frame !== htmlFrame) return;
+            clearHtmlReveal();
+            frame.classList.add('is-ready');
+          };
+          frame.addEventListener('load', () => {
+            syncHtmlFrameVisibility(htmlFrameVisible);
+            requestAnimationFrame(() => requestAnimationFrame(reveal));
+          }, { once: true });
+          htmlRevealTimer = setTimeout(reveal, 600);
+          frame.srcdoc = decodedHtmlFor(wallpaper.key, wallpaper.url);
+          imgInEl.appendChild(frame);
           htmlFrameKey = wallpaper.key;
         }
       } else {
+        clearHtmlReveal();
         if (htmlFrame) { htmlFrame.remove(); htmlFrame = null; htmlFrameKey = ''; }
         imgInEl.style.backgroundImage = `url(${wallpaper.url})`;
         imgInEl.style.backgroundPosition = `${fx}% ${fy}%`;
@@ -945,6 +1010,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       }
     } else {
       imgEl.hidden = true;
+      clearHtmlReveal();
       if (htmlFrame) { htmlFrame.remove(); htmlFrame = null; htmlFrameKey = ''; }
       imgOverlayEl.innerHTML = '';
     }
@@ -1001,7 +1067,11 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
   };
   function render() {
     const place = view ? surface() : null;
-    if (!place) { remove(); return; }
+    if (!place) {
+      if (view && host?.isConnected && scope?.isConnected) hide();
+      else remove();
+      return;
+    }
     // Wait until the expected wallpaper and its extracted tint are ready before
     // mounting so the panel never flashes a bare layout or wrong theme color.
     if (view.wallpaperKey) {
@@ -1057,7 +1127,8 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       resize = new ResizeObserver(() => render());
       resize.observe(scope);
     } else if (anchor && host.parentElement === scope && !(host.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)) {
-      scope.insertBefore(host, anchor);
+      if (typeof scope.moveBefore === 'function') scope.moveBefore(host, anchor);
+      else scope.insertBefore(host, anchor);
     }
     const area = scope.getBoundingClientRect(), input = place.box.getBoundingClientRect();
     const width = Math.round(Math.min(view.width, area.width - 48));
@@ -1065,7 +1136,7 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     const layout = ['top-left', 'bottom-left', 'top-right', 'bottom-right'].includes(view.layout) ? view.layout : 'bottom-right';
     const arrangement = width < 520 ? 'horizontal-fill' : (['vertical', 'horizontal-compact', 'horizontal-fill'].includes(view.arrangement) ? view.arrangement : 'horizontal-fill');
     const styleMode = ['glass', 'dock', 'split'].includes(view.style) ? view.style : 'split';
-    if (width < 320 || free < 200) { host.style.display = 'none'; showNative(); return; }
+    if (width < 320 || free < 200) { hide(true); scheduleSettle(); return; }
     host.style.display = 'block';
     host.style.width = width + 'px';
     const bg = backgroundOf(scope);
@@ -1108,7 +1179,9 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
     }
     const height = host.offsetHeight;
     // Centred in the free space above the composer; hidden when it would not fit.
-    if (height + 32 > free) { host.style.display = 'none'; showNative(); return; }
+    if (height + 32 > free) { hide(true); scheduleSettle(); return; }
+    cancelSettle();
+    syncHtmlFrameVisibility(true);
     hideNative(place.box, scope);
     host.style.left = Math.round(input.left - area.left + (input.width - width) / 2) + 'px';
     host.style.left = Math.round(clamp(parseFloat(host.style.left), 24, area.width - width - 24)) + 'px';
@@ -1116,19 +1189,21 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
   }
   // Mount in the same frame the New Conversation page appears, instead of waiting for the next
   // one-second sync: the data is already here, so the host's own greeting never flashes.
-  const newConversationBox = () => {
-    for (const box of document.querySelectorAll('[data-testid="agent-input-box"]')) {
-      if (box.closest('[data-testid="conversation-view"], [data-side-panel-composer], [data-testid="subagent-tab-composer"], [data-testid="side-question-tab-content"], [data-testid="voice-dock-composer"]')) continue;
-      if (box.closest('[data-media-drop-scope]')) return box;
-    }
-    return null;
-  };
   const check = () => {
     checkQueued = false;
     if (!view) return;
     const box = newConversationBox();
-    if (box && !host?.isConnected) { try { footers = findFooters(); } catch { footers = []; } render(); }
-    else if (!box && host) remove();
+    if (box) {
+      if (!host?.isConnected || host.style.display === 'none') {
+        try { footers = findFooters(); } catch { footers = []; }
+        render();
+      } else if (scope && box.closest('[data-media-drop-scope]') === scope) {
+        hideNative(box, scope);
+      }
+    } else if (host) {
+      if (host.isConnected && scope?.isConnected) hide();
+      else remove();
+    }
   };
   const watchPage = () => {
     if (view && !pageObserver && document.body) {
@@ -1150,12 +1225,13 @@ export function createLaunchPanelRuntime(cssText, findFooters = () => []) {
       const nextUrl = typeof url === 'string' && (url.startsWith('data:image/') || url.startsWith('data:text/html;base64,')) ? url : '';
       const kind = nextUrl.startsWith('data:text/html;base64,') ? 'html' : (nextUrl ? 'image' : '');
       wallpaper = { key: String(key || ''), kind, url: nextUrl };
+      if (kind !== 'html' || htmlSrcdocCache.key !== wallpaper.key) htmlSrcdocCache = { key: '', html: '' };
       if (kind === 'image' && nextUrl && wallpaper.key) analyze(wallpaper.key, nextUrl);
       rendered = '';
       render();
       return true;
     },
     state() { return { sig, wallpaperKey: wallpaper.key }; },
-    dispose() { view = null; watchPage(); remove(); },
+    dispose() { view = null; htmlSrcdocCache = { key: '', html: '' }; watchPage(); remove(); },
   };
 }

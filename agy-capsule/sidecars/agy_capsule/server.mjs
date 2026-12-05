@@ -19,15 +19,18 @@ import { createDesktopPet, isConversationId, isProjectId } from './desktop_pet.m
 import { createCdpNoticeManager } from './cdp_notice.mjs';
 import { createCloudTelemetryStore } from './cloud_telemetry.mjs';
 import { createUsageHistory } from './usage_history.mjs';
+import { createUsageLifecycle, hasSidebarUsageConsumer, hasLaunchUsageConsumer, hasDeckUsageConsumers } from './usage_lifecycle.mjs';
 import { buildLaunchView, createWallpaperStore, launchSignature } from './launch_panel.mjs';
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
 import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } from './version_check.mjs';
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
+import { createQuotaExporter } from './quota_export.mjs';
 
 const SIDECAR_STARTED_AT = Date.now();
 const LAUNCH_WARMUP_GRACE_MS = 1800;
 const settingsStore = createSettingsStore();
+const quotaExporter = createQuotaExporter();
 const bubbleColorStore = createBubbleColorStore();
 const checkVersion = createVersionChecker({ getPrefs: () => settingsStore.read() });
 const updatePlugin = createPluginUpdater({ sidecarDirectory: dirname(fileURLToPath(import.meta.url)), checkVersion });
@@ -228,6 +231,9 @@ async function loadQuotaOnce() {
     const firstQuota = cachedQuota === null;
     cachedQuota = { quotaGroups, cloudPaygo, hideQuota: quotaGroups.length === 0 };
     lastQuotaSuccessAt = Date.now();
+    // Export only the existing successful observation; disk failures must not
+    // affect quota scheduling, cache state or upstream retry decisions.
+    if (settingsStore.read().exportQuotaJson === true) quotaExporter.publish(groups, lastQuotaSuccessAt);
     if (firstQuota) void deckInjector?.tick?.();
     return { ok: true, quota: cachedQuota };
   } catch (error) {
@@ -447,36 +453,32 @@ const usageHistory = createUsageHistory({
 
 // Conversations are scanned only while a setting shows their history.
 async function inspectUsage(prefs = settingsStore.read(), activeConversationId = '') {
-  if (prefs.showUsageActivity !== true && prefs.showModelUsage !== true) return { enabled: false };
+  usageLifecycle.sync(prefs);
+  if (!hasSidebarUsageConsumer(prefs)) return { enabled: false };
   return { enabled: true, ...await usageHistory.read({ activeId: activeConversationId }) };
 }
 
 // Launch panel. History is rescanned at most every 30 s and never blocks the footer tick:
 // until the first scan finishes the panel shows quota only.
 const wallpaperStore = createWallpaperStore();
-const LAUNCH_USAGE_TTL_MS = 30_000;
-const launchUsage = { at: 0, data: null, sig: '', scanning: false };
-function refreshLaunchUsage() {
-  if (launchUsage.scanning || Date.now() - launchUsage.at < LAUNCH_USAGE_TTL_MS) return;
-  launchUsage.scanning = true;
-  const firstScan = launchUsage.data === null;
-  usageHistory.read().then(data => { launchUsage.data = data; launchUsage.sig = JSON.stringify(data); }, () => {})
-    .finally(() => {
-      launchUsage.at = Date.now();
-      launchUsage.scanning = false;
-      if (firstScan) void deckInjector?.tick?.();
-    });
-}
+const usageLifecycle = createUsageLifecycle({
+  history: usageHistory,
+  onFirstScan: () => { void deckInjector?.tick?.(); },
+});
+const launchUsage = usageLifecycle.launch;
+const refreshLaunchUsage = usageLifecycle.refresh;
 function readUsageData() {
   const prefs = settingsStore.read();
+  usageLifecycle.sync(prefs);
   if (prefs.showUsageCapsule !== true) return null;
   refreshLaunchUsage();
   return { data: launchUsage.data, sig: launchUsage.sig || 'loading' };
 }
 async function readLaunchPanel() {
   const prefs = settingsStore.read();
+  usageLifecycle.sync(prefs);
   if (prefs.launchPanel !== true) return null;
-  const needUsage = prefs.launchShowUsage !== false || prefs.launchShowHeatmap !== false || prefs.launchShowModels !== false;
+  const needUsage = hasLaunchUsageConsumer(prefs);
   if (needUsage) refreshLaunchUsage();
   const needQuota = prefs.launchShowQuota !== false;
   if (quotaManaged && Date.now() - SIDECAR_STARTED_AT < LAUNCH_WARMUP_GRACE_MS) {
@@ -745,7 +747,13 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   }, 'POST');
   app.api('/api/usage', (data) => inspectUsage(settingsStore.read(), data?.conversationId ?? app.config?.conversationId ?? ''), 'POST');
   app.api('/api/settings', (data) => {
+    const wasExporting = settingsStore.read().exportQuotaJson === true;
     const prefs = settingsStore.update(data);
+    if (wasExporting && !prefs.exportQuotaJson) quotaExporter.clear();
+    if (!wasExporting && prefs.exportQuotaJson && cachedQuota !== null && lastQuotaSuccessAt > 0) {
+      quotaExporter.publish(cachedQuota.quotaGroups, lastQuotaSuccessAt);
+    }
+    usageLifecycle.sync(prefs);
     desktopPet?.sync();
     return prefs;
   }, 'POST');
@@ -798,11 +806,9 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
   // Pre-warm launch panel / usage / quota caches immediately on sidecar startup
   // so the first rendered frame is fast and complete instead of popping in piece-by-piece.
   const startupPrefs = settingsStore.read();
-  if (startupPrefs.launchPanel === true || startupPrefs.showUsageCapsule === true) {
-    if (startupPrefs.showUsageCapsule === true || startupPrefs.launchShowUsage !== false || startupPrefs.launchShowHeatmap !== false || startupPrefs.launchShowModels !== false) {
-      refreshLaunchUsage();
-    }
-  }
+  if (!startupPrefs.exportQuotaJson) quotaExporter.clear();
+  usageLifecycle.sync(startupPrefs);
+  if (hasDeckUsageConsumers(startupPrefs)) refreshLaunchUsage();
   if (startupPrefs.launchPanel === true) {
     if (startupPrefs.launchWallpaper && startupPrefs.launchWallpaper !== 'none') {
       wallpaperStore.read(startupPrefs.launchWallpaper);

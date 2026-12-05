@@ -152,3 +152,16 @@ test('launch panel runtime defers mounting until expected wallpaper and tint are
   assert.ok(code.includes('!tints.has(wallpaper.key)'), 'waits for wallpaper tint analysis before initial mount');
   assert.ok(LAUNCH_PANEL_CSS.includes('animation:lp-in'), 'includes smooth fade-in on initial mount');
 });
+
+test('launch panel avoids purple backdrop flash, caches decoded HTML5 wallpaper and parks live iframe on same scope', () => {
+  assert.match(LAUNCH_PANEL_CSS, /\.lp\{[^}]*background:var\(--lp-bg\)/, 'wallpapered cards inherit host surface background instead of accent tint');
+  assert.match(LAUNCH_PANEL_CSS, /\.lp\.bare\{[^}]*background:var\(--lp-tint\)/, 'bare mode keeps accent tint background');
+  assert.match(LAUNCH_PANEL_CSS, /\.img-html\{[^}]*opacity:0;transition:opacity/, 'cold HTML5 iframe fades in smoothly');
+  assert.match(LAUNCH_PANEL_CSS, /\.img-html\.is-ready\{opacity:1\}/, 'HTML5 iframe becomes visible once ready');
+  const { code } = buildRuntimeBundle(1);
+  assert.ok(code.includes('if (view && host?.isConnected && scope?.isConnected) hide();'), 'parks panel in-place when scope stays connected');
+  assert.ok(code.includes('htmlSrcdocCache'), 'caches decoded HTML5 srcdoc by wallpaper key');
+  assert.ok(code.includes("if (!host?.isConnected || host.style.display === 'none')"), 'wakes parked or geometry-hidden panel immediately');
+  assert.ok(code.includes('scheduleSettle()'), 'retries layout settlement across animation frames instead of waiting 1s');
+  assert.ok(code.includes('scope.moveBefore'), 'preserves iframe browsing context when reordering inside scope');
+});

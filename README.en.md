@@ -55,6 +55,8 @@ Shows the remaining 5-hour and weekly quotas and their reset countdowns for the 
 
 ☑ **Hide absent quota windows**: For example, AI Pro users' Argon pool has no 5-hour quota, so that empty window is hidden.
 
+☐ **Export quota JSON for external tools** (desktop, off by default): Enabling immediately exports an existing successful snapshot, retaining its original observation time; if none exists, it waits for the next normal refresh. Existing successful quota refreshes atomically write the measured 5h / Week used percentages, known reset times, and observation timestamps for the available pools to `~/.gemini/config/agy-capsule/quota-export.json` (Windows: `%USERPROFILE%\.gemini\config\agy-capsule\quota-export.json`). No extra polls, requests, account details or uploads. Missing or failed observations do not advance the previous snapshot's timestamp. Turning the option off removes the export file. Select it under AI usage / Custom (JSON file) in [Mac Island & Dock](https://island.caliberda.com.br/ai/mac-island-help.md) 3.3+. When Antigravity is inactive or closed, the snapshot can be stale; a HUD may infer a reset without a fresh observation. Also disable that HUD source when turning the export off. Thanks to @ffainy for [Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36).
+
 ## Error & first-token wait alerts
 
 Shared on the third footer capsule (request failures take priority when both are active):

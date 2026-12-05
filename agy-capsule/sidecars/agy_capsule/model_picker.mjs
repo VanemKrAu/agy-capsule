@@ -893,6 +893,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
         options.append(row);
         if (group.familyName === focusedFamily) row.focus({ preventScroll: true });
       }
+      if (panel.matches(':popover-open')) positionPanel();
     },
   };
   root._modelPicker = picker;
@@ -952,21 +953,33 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     } catch { fail(); }
   };
 
+  let lastPanelWidth = 0;
+  function positionPanel() {
+    const rect = button.getBoundingClientRect();
+    const measured = panel.matches(':popover-open') ? panel.getBoundingClientRect().width : 0;
+    if (measured > 0) lastPanelWidth = measured;
+    const maxWidth = Math.max(0, innerWidth - 12);
+    const panelWidth = Math.min(measured || lastPanelWidth || (panel.dataset.effortMode === 'true' ? 228 : 200), maxWidth);
+    const centeredLeft = rect.left + (rect.width - panelWidth) / 2;
+    panel.style.left = Math.round(Math.max(6, Math.min(centeredLeft, innerWidth - panelWidth - 6))) + 'px';
+    panel.style.bottom = Math.round(Math.max(6, innerHeight - rect.top + 6)) + 'px';
+    panel.style.maxHeight = Math.round(Math.max(48, rect.top - 12)) + 'px';
+  }
+
   panel.addEventListener('beforetoggle', event => {
     if (event.newState !== 'open') { hideTip(); hideSub(); orchestratorControl.setOpen(false); effortBar?.setOpen(false); return; }
     picker.sync();
     if (root._modelPicker !== picker) return;
-    const rect = button.getBoundingClientRect();
-    const estWidth = Math.min(320, innerWidth - 12);
-    panel.style.left = Math.max(6, Math.min(rect.left, innerWidth - estWidth - 6)) + 'px';
-    panel.style.bottom = Math.max(6, innerHeight - rect.top + 6) + 'px';
-    panel.style.maxHeight = Math.max(48, rect.top - 12) + 'px';
+    positionPanel();
     orchestratorControl.setOpen(true);
     effortBar?.setOpen(true);
   });
   panel.addEventListener('toggle', event => {
     if (event.newState !== 'open') { pinnedByClick = false; hideTip(); hideSub(); orchestratorControl.setOpen(false); }
-    else orchestratorControl.setOpen(true);
+    else {
+      positionPanel();
+      orchestratorControl.setOpen(true);
+    }
   });
   options.addEventListener('pointerover', event => {
     const info = event.target.closest('.dk-mp-info[data-tip]');

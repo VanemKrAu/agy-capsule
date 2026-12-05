@@ -872,6 +872,15 @@ test('usage charts emit structured data-usage-tip attributes and format tooltip 
   const actHtml = usageUi.activityHtml(history, { today: '2026-11-19', language: 'en' });
   const cellMatch = actHtml.match(/class="usage-cell" data-level="2" data-usage-tip="([^"]*)"/);
   assert.ok(cellMatch, 'heatmap cells emit structured data-usage-tip');
+  const zeroWriteHtml = usageUi.activityHtml({
+    days: [{ date: '2026-11-19', requests: 2, uncached: 500, cacheRead: 600, cacheWrite: 0, output: 200, models: {} }],
+    undated: { requests: 0, uncached: 0, cacheRead: 0, cacheWrite: 0, output: 0, models: {} },
+    unreadableFiles: 0,
+  }, { today: '2026-11-19', language: 'en' });
+  const zeroWriteTip = parseTips(zeroWriteHtml).find(tip => tip.title === '2026-11-19');
+  assert.deepEqual(zeroWriteTip?.groups?.[0]?.map(row => row.label), ['Uncached', 'Cache read', 'Output']);
+  const nonZeroWriteTip = parseTips(actHtml).find(tip => tip.title === '2026-11-19');
+  assert.deepEqual(nonZeroWriteTip?.groups?.[0]?.map(row => row.label), ['Uncached', 'Cache read', 'Cache write', 'Output']);
   assert.doesNotMatch(actHtml, /class="usage-cell"[^>]*\btitle=/, 'heatmap cells must not use native title tooltips');
   assert.doesNotMatch(actHtml, /class="usage-total"[^>]*\btitle=/, 'total cards must not use native title tooltips');
 
