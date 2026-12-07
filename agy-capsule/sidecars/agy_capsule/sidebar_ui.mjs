@@ -1074,6 +1074,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-launch-card { display: flex; flex-direction: column; gap: 9px; }
     .pv-launch-card[hidden] { display: none; }
     .pv-launch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .pv-launch-row.metric-setting { position: relative; }
     .pv-launch-col { display: flex; flex-direction: column; gap: 5px; }
     .pv-launch-row[hidden] { display: none; }
     .pv-launch-subrow { padding-left: 12px; margin-left: 4px; border-left: 2px solid var(--border, #444); }
@@ -1116,6 +1117,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-wp-tile { position: relative; aspect-ratio: 16 / 10; border-radius: 6px; border: 1px solid var(--border, #444); background: var(--card, #222225); overflow: hidden; cursor: pointer; padding: 0; color: var(--foreground, #ebebeb); display: flex; align-items: center; justify-content: center; font: inherit; font-size: 11px; }
     .pv-wp-tile.active { border-color: var(--agy-theme-accent, #3b82f6); box-shadow: 0 0 0 1.5px var(--agy-theme-accent, #3b82f6); }
     .pv-wp-tile.is-none { border-style: dashed; color: var(--muted-foreground, #8e8e93); }
+    .pv-bg-presets { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .pv-bg-preset[data-active="true"] { background: var(--agy-theme-accent, #3b82f6); border-color: var(--agy-theme-accent, #3b82f6); color: #fff; }
+    .pv-bg-val { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
     .pv-wp-tile.is-html { background: linear-gradient(135deg, #27223a 0%, #1b2a42 100%); color: #eef2ff; flex-direction: column; gap: 2px; padding: 4px; }
     .pv-wp-badge { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
     .pv-wp-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; opacity: 0.85; }
@@ -1666,6 +1670,40 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       <label class="pv-launch-row pv-launch-subrow" data-setting-card="launchModelsStyle"><span class="setting-label" data-i18n="launchModelsStyle"></span>
         <select name="launchModelsStyle"><option value="vertical" data-i18n="launchModelsVertical"></option><option value="horizontal" data-i18n="launchModelsHorizontal"></option></select>
       </label>
+    </div>
+
+    <div class="settings-scope" data-settings-scope="wallpaper" data-i18n="bgWallpaperSection"></div>
+    ${renderCheckCard({ id: 'setting-bg-wallpaper', key: 'bgWallpaperEnabled', checked: DEFAULT_SETTINGS.bgWallpaperEnabled })}
+    <div class="setting-card pv-launch-card" id="setting-bg-wallpaper-options"${DEFAULT_SETTINGS.bgWallpaperEnabled ? '' : ' hidden'} data-input-setting="bgFocusX">
+      <div class="pv-launch-row metric-setting" data-setting-card="bgWallpaper" data-input-setting="bgFocusY">
+        <span class="setting-head pv-bubble-left"><span class="setting-label" data-i18n="bgWallpaper"></span><span class="setting-help-dot" aria-hidden="true">?</span></span>
+        <span class="pv-launch-note" id="setting-bg-wallpaper-note" role="status" hidden></span>
+        <span class="pv-launch-actions" data-input-setting="bgImageZoom">
+          <label class="pv-launch-btn"><input id="setting-bg-wallpaper-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="help-bg-wallpaper" /><span data-i18n="bgWallpaperPick"></span></label>
+          <button type="button" class="pv-launch-btn" id="setting-bg-wallpaper-crop" hidden><span data-i18n="bgWallpaperCrop"></span></button>
+        </span>
+        <div class="metric-help" id="help-bg-wallpaper" role="tooltip" data-i18n="bgWallpaperHint"></div>
+      </div>
+      <div class="pv-wp-grid" id="bg-wallpaper-grid" hidden></div>
+      <div class="pv-launch-row">
+        <span class="setting-label" data-i18n="bgWallpaperPreset"></span>
+        <div class="pv-bg-presets" role="group">
+          <button type="button" class="pv-launch-btn pv-bg-preset" data-bg-preset="inner" data-i18n="bgWallpaperPresetInner"></button>
+          <button type="button" class="pv-launch-btn pv-bg-preset" data-bg-preset="outer" data-i18n="bgWallpaperPresetOuter"></button>
+          <button type="button" class="pv-launch-btn pv-bg-preset" data-bg-preset="all" data-i18n="bgWallpaperPresetAll"></button>
+        </div>
+      </div>
+      <div class="pv-launch-sliders">
+        <label class="pv-launch-srow" data-setting-card="bgInnerOpacity"><span class="setting-label" data-i18n="bgInnerOpacity"></span>
+          <span class="pv-launch-end pv-launch-lo">0%</span><input name="bgInnerOpacity" type="range" min="0" max="100" step="1" /><span class="pv-bg-val" id="bg-inner-opacity-val">20%</span>
+        </label>
+        <label class="pv-launch-srow" data-setting-card="bgOuterOpacity"><span class="setting-label" data-i18n="bgOuterOpacity"></span>
+          <span class="pv-launch-end pv-launch-lo">0%</span><input name="bgOuterOpacity" type="range" min="0" max="100" step="1" /><span class="pv-bg-val" id="bg-outer-opacity-val">35%</span>
+        </label>
+        <label class="pv-launch-srow" data-setting-card="bgBlur"><span class="setting-label" data-i18n="bgBlur"></span>
+          <span class="pv-launch-end pv-launch-lo">0px</span><input name="bgBlur" type="range" min="0" max="24" step="1" /><span class="pv-bg-val" id="bg-blur-val">0px</span>
+        </label>
+      </div>
     </div>
 
     <div class="settings-scope" data-settings-scope="pet" data-i18n="inputPetSection"></div>
@@ -2930,6 +2968,29 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (launchCropBtn) launchCropBtn.hidden = !prefs.launchWallpaper || prefs.launchWallpaper === 'none' || activeGalleryItem?.kind === 'html';
       renderLaunchGallery();
       if (prefs.launchPanel === true && !launchGalleryLoaded && typeof postApi === 'function') void loadLaunchGallery();
+      const bgOptions = document.getElementById('setting-bg-wallpaper-options');
+      if (bgOptions) bgOptions.hidden = prefs.bgWallpaperEnabled !== true;
+      const bgNote = document.getElementById('setting-bg-wallpaper-note');
+      if (bgNote) bgNote.hidden = bgNote.dataset.error !== 'true';
+      const bgCropBtn = document.getElementById('setting-bg-wallpaper-crop');
+      if (bgCropBtn) bgCropBtn.hidden = !prefs.bgWallpaper || prefs.bgWallpaper === 'none';
+      const innerPct = Number.isFinite(Number(prefs.bgInnerOpacity)) ? Number(prefs.bgInnerOpacity) : 20;
+      const outerPct = Number.isFinite(Number(prefs.bgOuterOpacity)) ? Number(prefs.bgOuterOpacity) : 35;
+      const blurPx = Number.isFinite(Number(prefs.bgBlur)) ? Number(prefs.bgBlur) : 0;
+      const bgInnerVal = document.getElementById('bg-inner-opacity-val');
+      if (bgInnerVal) bgInnerVal.textContent = innerPct + '%';
+      const bgOuterVal = document.getElementById('bg-outer-opacity-val');
+      if (bgOuterVal) bgOuterVal.textContent = outerPct + '%';
+      const bgBlurVal = document.getElementById('bg-blur-val');
+      if (bgBlurVal) bgBlurVal.textContent = blurPx + 'px';
+      const activeBgPreset = innerPct > 0 && outerPct === 0 ? 'inner'
+        : (innerPct === 0 && outerPct > 0 ? 'outer'
+        : (innerPct > 0 && outerPct > 0 ? 'all' : ''));
+      for (const btn of document.querySelectorAll('[data-bg-preset]')) {
+        btn.dataset.active = String(btn.dataset.bgPreset === activeBgPreset);
+      }
+      renderBgGallery();
+      if (prefs.bgWallpaperEnabled === true && !bgGalleryLoaded && typeof postApi === 'function') void loadBgGallery();
       const speedCard = document.querySelector('[data-setting-card="showSpeed"]');
       if (speedCard) speedCard.dataset.speedFx = String(prefs.showSpeed !== false && prefs.speedAnimation === true);
       const speedAnimCard = document.querySelector('[data-setting-card="speedAnimation"]');
@@ -3249,6 +3310,138 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       void Promise.all([shrinkWallpaper(file, 1600), shrinkWallpaper(file, 200)])
         .then(([dataUrl, thumb]) => postLaunchWallpaper({ action: 'add', dataUrl, thumb, name: file.name }, true), () => showLaunchError('launchWallpaperUnreadable'));
     });
+
+    // Background wallpaper gallery: separate image-only gallery (PNG/JPG/WebP/GIF) with independent inner/outer veils.
+    const bgFile = document.getElementById('setting-bg-wallpaper-file');
+    const bgNoteEl = document.getElementById('setting-bg-wallpaper-note');
+    const bgGridEl = document.getElementById('bg-wallpaper-grid');
+    var bgGalleryItems;
+    if (!Array.isArray(bgGalleryItems)) bgGalleryItems = [];
+    var bgGalleryLoaded;
+    const showBgError = key => {
+      if (!bgNoteEl) return;
+      bgNoteEl.dataset.error = 'true';
+      bgNoteEl.textContent = settingsLabels[key] || key;
+      bgNoteEl.title = bgNoteEl.textContent;
+      bgNoteEl.hidden = false;
+    };
+    const clearBgError = () => {
+      if (!bgNoteEl) return;
+      delete bgNoteEl.dataset.error;
+      bgNoteEl.hidden = true;
+    };
+    function renderBgGallery() {
+      const gridEl = document.getElementById('bg-wallpaper-grid');
+      const itemsList = Array.isArray(bgGalleryItems) ? bgGalleryItems : [];
+      if (!gridEl) return;
+      if (!itemsList.length) {
+        gridEl.hidden = true;
+        gridEl.innerHTML = '';
+        return;
+      }
+      gridEl.hidden = false;
+      const activeId = prefs.bgWallpaper || 'none';
+      const noneLabel = escWp(settingsLabels.launchWallpaperNone || 'None');
+      const removeLabel = escWp(settingsLabels.launchWallpaperRemove || 'Remove');
+      let html = '<button type="button" class="pv-wp-tile is-none' + (activeId === 'none' ? ' active' : '') + '" data-bg-wp-select="none">' + noneLabel + '</button>';
+      for (const item of itemsList) {
+        const isActive = item.id === activeId;
+        const safeId = escWp(item.id);
+        const safeName = escWp(item.name || item.id);
+        const body = item.thumb
+          ? '<img class="pv-wp-thumb" src="' + item.thumb + '" alt="' + safeName + '" />'
+          : '<span class="pv-wp-name">' + safeName + '</span>';
+        html += '<div class="pv-wp-tile' + (isActive ? ' active' : '') + '" role="button" tabindex="0" title="' + safeName + '" data-bg-wp-select="' + safeId + '">'
+          + body
+          + '<button type="button" class="pv-wp-del" data-bg-wp-remove="' + safeId + '" aria-label="' + removeLabel + '">×</button>'
+          + '</div>';
+      }
+      gridEl.innerHTML = html;
+      const bgCropBtn = document.getElementById('setting-bg-wallpaper-crop');
+      const activeItem = itemsList.find(item => item.id === activeId);
+      if (bgCropBtn) bgCropBtn.hidden = activeId === 'none' || !activeItem;
+    }
+    async function loadBgGallery() {
+      bgGalleryLoaded = true;
+      try {
+        const res = await postApi('/api/bg-wallpaper', { action: 'list' });
+        const data = await res?.json();
+        if (Array.isArray(data?.items)) {
+          bgGalleryItems = data.items;
+          renderBgGallery();
+        }
+      } catch { bgGalleryLoaded = false; }
+    }
+    if (prefs.bgWallpaperEnabled === true && !bgGalleryLoaded) void loadBgGallery();
+    async function postBgWallpaper(body, openCropAfter = false) {
+      try {
+        const res = await postApi('/api/bg-wallpaper', body);
+        const data = await res?.json();
+        if (!res?.ok || data?.error) {
+          const errKey = data?.error === 'limit' ? 'launchWallpaperLimit' : (data?.error === 'size' || data?.error === 'type' ? 'launchWallpaperUnreadable' : 'launchWallpaperFailed');
+          showBgError(errKey);
+          return;
+        }
+        clearBgError();
+        if (Array.isArray(data.items)) {
+          bgGalleryItems = data.items;
+          bgGalleryLoaded = true;
+        }
+        applySettings(data, true);
+        if (openCropAfter && body?.dataUrl && data?.item?.id) openCropModal(body.dataUrl, data.item.id, 'bg');
+      } catch { showBgError('launchWallpaperFailed'); }
+    }
+    bgGridEl?.addEventListener('click', event => {
+      const del = event.target.closest?.('[data-bg-wp-remove]');
+      if (del) {
+        event.stopPropagation();
+        void postBgWallpaper({ action: 'remove', id: del.dataset.bgWpRemove });
+        return;
+      }
+      const tile = event.target.closest?.('[data-bg-wp-select]');
+      if (tile) void postBgWallpaper({ action: 'select', id: tile.dataset.bgWpSelect });
+    });
+    bgGridEl?.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const tile = event.target.closest?.('[data-bg-wp-select]');
+      if (!tile || event.target.closest?.('[data-bg-wp-remove]')) return;
+      event.preventDefault();
+      void postBgWallpaper({ action: 'select', id: tile.dataset.bgWpSelect });
+    });
+    bgFile?.addEventListener('change', () => {
+      const file = bgFile.files?.[0];
+      bgFile.value = '';
+      if (!file) return;
+      const isHtmlFile = /\\.html?$/i.test(file.name || '') || file.type === 'text/html';
+      const allowedBgTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+      if (isHtmlFile || !allowedBgTypes.includes(String(file.type || '').toLowerCase())) {
+        showBgError('launchWallpaperUnreadable');
+        return;
+      }
+      const keepOriginal = (file.type === 'image/gif' && file.size <= 8 * 1024 * 1024)
+        || ((file.type === 'image/png' || file.type === 'image/webp') && file.size <= 6 * 1024 * 1024);
+      const readData = keepOriginal ? readAsDataUrl(file) : shrinkWallpaper(file, 2560);
+      const readThumb = shrinkWallpaper(file, 200).catch(() => '');
+      void Promise.all([readData, readThumb])
+        .then(([dataUrl, thumb]) => postBgWallpaper({ action: 'add', dataUrl, thumb, name: file.name }, true), () => showBgError('launchWallpaperUnreadable'));
+    });
+    for (const btn of document.querySelectorAll('[data-bg-preset]')) {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.bgPreset;
+        if (preset === 'inner') void saveSettings({ bgInnerOpacity: 25, bgOuterOpacity: 0 });
+        else if (preset === 'outer') void saveSettings({ bgInnerOpacity: 0, bgOuterOpacity: 35 });
+        else void saveSettings({ bgInnerOpacity: 20, bgOuterOpacity: 35 });
+      });
+    }
+    const bgLiveReadout = (name, id, suffix) => {
+      const el = document.querySelector('#setting-bg-wallpaper-options input[name="' + name + '"]');
+      const out = document.getElementById(id);
+      el?.addEventListener('input', () => { if (out) out.textContent = el.value + suffix; });
+    };
+    bgLiveReadout('bgInnerOpacity', 'bg-inner-opacity-val', '%');
+    bgLiveReadout('bgOuterOpacity', 'bg-outer-opacity-val', '%');
+    bgLiveReadout('bgBlur', 'bg-blur-val', 'px');
+
     // Interactive pan & zoom framing modal for image wallpapers.
     const cropModal = document.getElementById('launch-crop-modal');
     const cropFrame = document.getElementById('launch-crop-frame');
@@ -3256,7 +3449,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     const cropSafe = document.getElementById('launch-crop-safe');
     const cropZoom = document.getElementById('launch-crop-zoom');
     const cropPct = document.getElementById('launch-crop-pct');
-    let cropState = { id: '', fx: 50, fy: 20, zoom: 100, natW: 16, natH: 9, dragging: false, startX: 0, startY: 0, startFx: 50, startFy: 20 };
+    let cropState = { target: 'launch', id: '', fx: 50, fy: 20, zoom: 100, natW: 16, natH: 9, dragging: false, startX: 0, startY: 0, startFx: 50, startFy: 20 };
     function updateCropPreview() {
       if (!cropPic) return;
       const z = cropState.zoom / 100;
@@ -3266,41 +3459,52 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (cropZoom) cropZoom.value = String(Math.round(cropState.zoom));
       if (cropPct) cropPct.textContent = Math.round(cropState.zoom) + '%';
     }
-    function openCropModal(dataUrl, id = '') {
+    function openCropModal(dataUrl, id = '', target = 'launch') {
       if (!cropModal || !cropFrame || !cropPic || !dataUrl) return;
-      const cardW = Number(prefs.launchPanelWidth) || 780;
-      const cardH = Number(prefs.launchPanelHeight) || 380;
-      const infoShare = (Number(prefs.launchInfoWidth) || 60) / 100;
-      const imgShare = 1 - infoShare;
-      const isOverlay = prefs.launchStyle !== 'split';
-      const layout = prefs.launchLayout || 'bottom-right';
-      const arr = prefs.launchArrangement || 'horizontal-fill';
-      const isLeft = layout === 'top-left' || layout === 'bottom-left';
-      const isTop = layout === 'top-left' || layout === 'top-right';
-      let aspect = cardW / cardH;
-      if (!isOverlay) {
-        aspect = arr === 'horizontal-fill' ? (cardW / Math.max(150, cardH * 0.45)) : ((cardW * imgShare) / cardH);
-      }
-      cropFrame.style.aspectRatio = aspect.toFixed(3);
-      cropFrame.style.width = aspect < 1 ? Math.round(Math.min(330, 240 * aspect)) + 'px' : '100%';
-      if (cropSafe) {
-        if (isOverlay) {
-          cropSafe.hidden = false;
-          if (arr === 'horizontal-fill') {
-            cropSafe.style.cssText = isTop ? 'left:8px;right:8px;top:8px;height:38%;bottom:auto;width:auto' : 'left:8px;right:8px;bottom:8px;height:38%;top:auto;width:auto';
-          } else if (arr === 'horizontal-compact') {
-            cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:62%;height:36%';
-          } else {
-            cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:' + Math.round(infoShare * 92) + '%;height:56%';
-          }
-        } else {
-          cropSafe.hidden = true;
+      cropState.target = target === 'bg' ? 'bg' : 'launch';
+      if (cropState.target === 'bg') {
+        cropFrame.style.aspectRatio = '1.600';
+        cropFrame.style.width = '100%';
+        if (cropSafe) cropSafe.hidden = true;
+        cropState.id = id || prefs.bgWallpaper || '';
+        cropState.fx = Number.isFinite(prefs.bgFocusX) ? prefs.bgFocusX : 50;
+        cropState.fy = Number.isFinite(prefs.bgFocusY) ? prefs.bgFocusY : 50;
+        cropState.zoom = Number.isFinite(prefs.bgImageZoom) ? prefs.bgImageZoom : 100;
+      } else {
+        const cardW = Number(prefs.launchPanelWidth) || 780;
+        const cardH = Number(prefs.launchPanelHeight) || 380;
+        const infoShare = (Number(prefs.launchInfoWidth) || 60) / 100;
+        const imgShare = 1 - infoShare;
+        const isOverlay = prefs.launchStyle !== 'split';
+        const layout = prefs.launchLayout || 'bottom-right';
+        const arr = prefs.launchArrangement || 'horizontal-fill';
+        const isLeft = layout === 'top-left' || layout === 'bottom-left';
+        const isTop = layout === 'top-left' || layout === 'top-right';
+        let aspect = cardW / cardH;
+        if (!isOverlay) {
+          aspect = arr === 'horizontal-fill' ? (cardW / Math.max(150, cardH * 0.45)) : ((cardW * imgShare) / cardH);
         }
+        cropFrame.style.aspectRatio = aspect.toFixed(3);
+        cropFrame.style.width = aspect < 1 ? Math.round(Math.min(330, 240 * aspect)) + 'px' : '100%';
+        if (cropSafe) {
+          if (isOverlay) {
+            cropSafe.hidden = false;
+            if (arr === 'horizontal-fill') {
+              cropSafe.style.cssText = isTop ? 'left:8px;right:8px;top:8px;height:38%;bottom:auto;width:auto' : 'left:8px;right:8px;bottom:8px;height:38%;top:auto;width:auto';
+            } else if (arr === 'horizontal-compact') {
+              cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:62%;height:36%';
+            } else {
+              cropSafe.style.cssText = (isLeft ? 'left:8px;right:auto;' : 'right:8px;left:auto;') + (isTop ? 'top:8px;bottom:auto;' : 'bottom:8px;top:auto;') + 'width:' + Math.round(infoShare * 92) + '%;height:56%';
+            }
+          } else {
+            cropSafe.hidden = true;
+          }
+        }
+        cropState.id = id || prefs.launchWallpaper || '';
+        cropState.fx = Number.isFinite(prefs.launchFocusX) ? prefs.launchFocusX : 50;
+        cropState.fy = Number.isFinite(prefs.launchFocusY) ? prefs.launchFocusY : 20;
+        cropState.zoom = Number.isFinite(prefs.launchImageZoom) ? prefs.launchImageZoom : 100;
       }
-      cropState.id = id || prefs.launchWallpaper || '';
-      cropState.fx = Number.isFinite(prefs.launchFocusX) ? prefs.launchFocusX : 50;
-      cropState.fy = Number.isFinite(prefs.launchFocusY) ? prefs.launchFocusY : 20;
-      cropState.zoom = Number.isFinite(prefs.launchImageZoom) ? prefs.launchImageZoom : 100;
       cropPic.style.backgroundImage = 'url(' + dataUrl + ')';
       const probe = new Image();
       probe.onload = () => { cropState.natW = probe.naturalWidth || 16; cropState.natH = probe.naturalHeight || 9; };
@@ -3313,7 +3517,14 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       try {
         const res = await postApi('/api/launch-wallpaper', { action: 'read' });
         const data = await res?.json();
-        if (data?.dataUrl && data?.kind === 'image') openCropModal(data.dataUrl, data.id);
+        if (data?.dataUrl && data?.kind === 'image') openCropModal(data.dataUrl, data.id, 'launch');
+      } catch {}
+    });
+    document.getElementById('setting-bg-wallpaper-crop')?.addEventListener('click', async () => {
+      try {
+        const res = await postApi('/api/bg-wallpaper', { action: 'read' });
+        const data = await res?.json();
+        if (data?.dataUrl && data?.kind === 'image') openCropModal(data.dataUrl, data.id, 'bg');
       } catch {}
     });
     cropFrame?.addEventListener('pointerdown', event => {
@@ -3355,7 +3566,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       updateCropPreview();
     });
     document.getElementById('launch-crop-reset')?.addEventListener('click', () => {
-      cropState.fx = 50; cropState.fy = 20; cropState.zoom = 100;
+      cropState.fx = 50; cropState.fy = cropState.target === 'bg' ? 50 : 20; cropState.zoom = 100;
       updateCropPreview();
     });
     document.getElementById('launch-crop-cancel')?.addEventListener('click', closeCropModal);
@@ -3363,7 +3574,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && cropModal && !cropModal.hidden) closeCropModal(); });
     document.getElementById('launch-crop-save')?.addEventListener('click', () => {
       closeCropModal();
-      void postLaunchWallpaper({
+      const post = cropState.target === 'bg' ? postBgWallpaper : postLaunchWallpaper;
+      void post({
         action: 'crop',
         id: cropState.id,
         focusX: Math.round(cropState.fx),

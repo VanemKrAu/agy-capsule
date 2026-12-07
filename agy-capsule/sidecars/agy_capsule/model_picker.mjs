@@ -303,18 +303,41 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   };
   const switchTarget = ({ orchestrator, selected }) => orchestrator?.active
     ? orchestrator.standalone : orchestrator?.targets[selected];
+  const resolveOrchPillIcon = type => (type === 'gravity' || type === 'semicircle') ? type : 'prism';
+  const orchPillIconSvg = type => {
+    const kind = resolveOrchPillIcon(type);
+    if (kind === 'gravity') {
+      return '<svg class="dk-mp-orch-ico" data-orch-icon="gravity" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.05" fill="currentColor" stroke="none"/><path d="M3.4 4.8A5.6 5.6 0 0 1 11.2 3.4"/><circle cx="11.6" cy="3.8" r="1.1" fill="currentColor" stroke="none"/><path d="M12.6 11.2A5.6 5.6 0 0 1 4.8 12.6"/><circle cx="4.4" cy="12.2" r="1.1" fill="currentColor" stroke="none"/></svg>';
+    }
+    if (kind === 'semicircle') {
+      return '<svg class="dk-mp-orch-ico" data-orch-icon="semicircle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="12.2" r="1.8" fill="currentColor" stroke="none"/><circle cx="2.2" cy="8.7" r="1.12" fill="currentColor"/><circle cx="4.5" cy="5.8" r="1.12" fill="currentColor"/><circle cx="8" cy="4.7" r="1.12" fill="currentColor"/><circle cx="11.5" cy="5.8" r="1.12" fill="currentColor"/><circle cx="13.8" cy="8.7" r="1.12" fill="currentColor"/></svg>';
+    }
+    return '<svg class="dk-mp-orch-ico" data-orch-icon="prism" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.2 8H4.6"/><path d="M7.6 4.4L10.6 8L7.6 11.6L4.6 8Z"/><path d="M11.6 4.8H14.8M11.9 8H14.8M11.6 11.2H14.8"/></svg>';
+  };
+  let currentOrchIcon = resolveOrchPillIcon(effortEffects().readSettings(window).orchestratorIcon);
   const setFormattedLabel = (el, label, orchestrator) => {
     const match = tierRe.exec(label);
     const textWrap = document.createElement('span');
     textWrap.className = 'dk-mp-text';
+    let leadingIcon = '';
     if (orchestrator?.active && orchestrator.current) {
-      const nameEl = document.createElement('span');
-      nameEl.className = 'dk-mp-name';
-      nameEl.textContent = 'Orchestrator';
-      const effortEl = document.createElement('span');
-      effortEl.className = 'dk-mp-effort';
-      effortEl.textContent = ' ' + plannerText(orchestrator.current);
-      textWrap.append(nameEl, effortEl);
+      leadingIcon = orchPillIconSvg(currentOrchIcon);
+      const rawPlanner = orchestrator.current.replace(/^Orchestrator → /, '');
+      const plannerMatch = tierRe.exec(rawPlanner);
+      if (!plannerMatch) {
+        const nameEl = document.createElement('span');
+        nameEl.className = 'dk-mp-name';
+        nameEl.textContent = rawPlanner;
+        textWrap.append(nameEl);
+      } else {
+        const nameEl = document.createElement('span');
+        nameEl.className = 'dk-mp-name';
+        nameEl.textContent = plannerMatch[1].trim();
+        const effortEl = document.createElement('span');
+        effortEl.className = 'dk-mp-effort';
+        effortEl.textContent = ' ' + displayTier(plannerMatch[2]);
+        textWrap.append(nameEl, effortEl);
+      }
     } else if (!match) {
       textWrap.textContent = label;
     } else {
@@ -327,6 +350,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       textWrap.append(nameEl, effortEl);
     }
     el.replaceChildren(textWrap);
+    if (leadingIcon) el.insertAdjacentHTML('afterbegin', leadingIcon);
     el.insertAdjacentHTML('beforeend', SVG_DOWN);
   };
 
@@ -590,6 +614,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
   applyNativeMode(true);
   let lastTintTheme = effortEffects().readSettings(window).theme;
   let lastEffortGroup = null;
+  let lastOrchestrator = state.orchestrator;
   const retintAll = () => {
     tintEffort(button.querySelector('.dk-mp-effort'), lastEffortGroup, currentSelected);
     for (const row of options.querySelectorAll('button.dk-model-row')) {
@@ -598,6 +623,15 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     }
   };
   const offEffortTheme = effortEffects().onSettingsChange(next => {
+    const nextOrchIcon = resolveOrchPillIcon(next.orchestratorIcon);
+    if (nextOrchIcon !== currentOrchIcon) {
+      currentOrchIcon = nextOrchIcon;
+      if (lastOrchestrator?.active && lastOrchestrator.current) {
+        button.dataset.orchIcon = currentOrchIcon;
+        setFormattedLabel(button, currentSelected, lastOrchestrator);
+        tintEffort(button.querySelector('.dk-mp-effort'), lastEffortGroup, currentSelected);
+      }
+    }
     if (next.theme !== lastTintTheme) {
       lastTintTheme = next.theme;
       retintAll();
@@ -648,13 +682,18 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       currentCaption = caption || currentCaption;
       currentUnconfirmed = unconfirmed || currentUnconfirmed;
       currentSelected = next.selected;
-      if (button.dataset.label !== next.selected) {
+      lastOrchestrator = next.orchestrator;
+      const expectedOrchIcon = next.orchestrator?.active && next.orchestrator.current ? currentOrchIcon : '';
+      if (button.dataset.label !== next.selected || (button.dataset.orchIcon || '') !== expectedOrchIcon) {
         button.dataset.label = next.selected;
+        button.dataset.orchIcon = expectedOrchIcon;
         setFormattedLabel(button, next.selected, next.orchestrator);
       }
       button.removeAttribute('title');
       button.setAttribute('aria-label', currentCaption + ': ' +
-        (next.orchestrator?.active ? button.querySelector('.dk-mp-text').textContent : next.selected));
+        (next.orchestrator?.active && next.orchestrator.current
+          ? 'Orchestrator ' + plannerText(next.orchestrator.current)
+          : next.selected));
       panel.setAttribute('aria-label', currentCaption);
       if (pending && (next.selected === pending || (pending === 'Orchestrator' && next.orchestrator?.active))) {
         clearTimeout(expiry);

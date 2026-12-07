@@ -19,7 +19,7 @@ export const BUBBLE_COLOR_CSS = `
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agy-turn-accent) 34%, transparent);
   transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
-[data-agy-turn-color] > [data-testid="agent-response"] {
+[data-agy-turn-color] > [data-testid="agent-response"]:not([data-agy-no-rail]) {
   border-left: 2.5px solid color-mix(in srgb, var(--agy-turn-accent) 55%, transparent);
   padding-left: 10px;
   border-radius: 2px;
@@ -206,7 +206,70 @@ export function createBubbleColorRuntime(presets, cssText) {
   let activeTip = null; // { tipEl, anchorEl }
   let styleEl = null;
   let observer = null;
+  let railResizeObserver = null;
+  const observedResponses = new Set();
   let rafId = 0;
+
+  const getVisibleTableLeft = (table, boundary) => {
+    const tr = table.getBoundingClientRect?.();
+    if (!tr || tr.width <= 0 || tr.height <= 0) return Infinity;
+    let visibleLeft = tr.left;
+    for (let el = table.parentElement; el && el !== boundary; el = el.parentElement) {
+      const ox = typeof getComputedStyle === 'function' ? getComputedStyle(el)?.overflowX : '';
+      if (ox === 'auto' || ox === 'scroll' || ox === 'hidden' || ox === 'clip') {
+        const er = el.getBoundingClientRect?.();
+        if (er && er.width > 0) visibleLeft = Math.max(visibleLeft, er.left);
+      }
+    }
+    return visibleLeft;
+  };
+
+  const hasBreakoutTable = (responseEl) => {
+    const tables = responseEl.querySelectorAll?.('table');
+    if (!tables || tables.length === 0) return false;
+    const rr = responseEl.getBoundingClientRect?.();
+    if (!rr || rr.width <= 0) return false;
+    const threshold = rr.left - 1;
+    for (const table of tables) {
+      if (getVisibleTableLeft(table, responseEl) < threshold) return true;
+    }
+    return false;
+  };
+
+  const getDirectAgentResponses = (turnWrap) => {
+    const out = [];
+    for (const child of turnWrap.children || []) {
+      if (child?.getAttribute?.('data-testid') === 'agent-response') out.push(child);
+    }
+    return out;
+  };
+
+  const syncObservedResponses = (nextObserved) => {
+    if (typeof ResizeObserver !== 'function') {
+      observedResponses.clear();
+      for (const el of nextObserved) observedResponses.add(el);
+      return;
+    }
+    if (nextObserved.size > 0 && !railResizeObserver) {
+      railResizeObserver = new ResizeObserver(() => scheduleSync());
+    }
+    for (const el of observedResponses) {
+      if (!nextObserved.has(el)) {
+        railResizeObserver?.unobserve(el);
+        observedResponses.delete(el);
+      }
+    }
+    for (const el of nextObserved) {
+      if (!observedResponses.has(el)) {
+        railResizeObserver?.observe(el);
+        observedResponses.add(el);
+      }
+    }
+    if (observedResponses.size === 0 && railResizeObserver) {
+      railResizeObserver.disconnect();
+      railResizeObserver = null;
+    }
+  };
 
   const ensureStyle = () => {
     if (styleEl && styleEl.isConnected) return;
@@ -324,12 +387,19 @@ export function createBubbleColorRuntime(presets, cssText) {
   const onDocKey = (e) => {
     if (e.key === 'Escape') closePopover();
   };
+  const onResize = () => {
+    if (observedResponses.size > 0 || document.querySelector?.('[data-agy-turn-color] > [data-testid="agent-response"] table')) {
+      scheduleSync();
+    }
+  };
   document.addEventListener?.('click', onDocClick, true);
   document.addEventListener?.('keydown', onDocKey, true);
+  globalThis.addEventListener?.('resize', onResize, { passive: true });
 
   const sync = () => {
     if (typeof document.querySelectorAll !== 'function') return;
     ensureStyle();
+    const nextObserved = new Set();
     const views = document.querySelectorAll('[data-testid="conversation-view"][data-cascade-id]');
     for (const view of views) {
       const convId = view.getAttribute('data-cascade-id') || '';
@@ -362,6 +432,21 @@ export function createBubbleColorRuntime(presets, cssText) {
         } else {
           if (turnWrap.hasAttribute('data-agy-turn-color')) turnWrap.removeAttribute('data-agy-turn-color');
           if (turnWrap.style.getPropertyValue('--agy-turn-accent')) turnWrap.style.removeProperty('--agy-turn-accent');
+        }
+        for (const responseEl of getDirectAgentResponses(turnWrap)) {
+          if (preset) {
+            const tables = responseEl.querySelectorAll?.('table');
+            if (tables && tables.length > 0) nextObserved.add(responseEl);
+            if (hasBreakoutTable(responseEl)) {
+              if (responseEl.getAttribute('data-agy-no-rail') !== 'true') {
+                responseEl.setAttribute('data-agy-no-rail', 'true');
+              }
+            } else if (responseEl.hasAttribute?.('data-agy-no-rail')) {
+              responseEl.removeAttribute('data-agy-no-rail');
+            }
+          } else if (responseEl.hasAttribute?.('data-agy-no-rail')) {
+            responseEl.removeAttribute('data-agy-no-rail');
+          }
         }
         const actions = userMsg.querySelector('[data-testid="user-message-actions"]');
         const actionGroup = actions?.querySelector('div') || actions;
@@ -409,6 +494,7 @@ export function createBubbleColorRuntime(presets, cssText) {
         }
       }
     }
+    syncObservedResponses(nextObserved);
   };
 
   let syncTimer = 0;
@@ -462,6 +548,15 @@ export function createBubbleColorRuntime(presets, cssText) {
         }
         continue;
       }
+      if (m.target?.closest?.('[data-agy-turn-color]')) {
+        if (m.target.closest?.('table')) return true;
+        for (const n of m.addedNodes) {
+          if (n?.nodeType === 1 && (n.tagName === 'TABLE' || n.querySelector?.('table'))) return true;
+        }
+        for (const n of m.removedNodes) {
+          if (n?.nodeType === 1 && (n.tagName === 'TABLE' || n.querySelector?.('table'))) return true;
+        }
+      }
       for (const n of m.addedNodes) {
         if (isRelevantNode(n)) return true;
       }
@@ -509,13 +604,20 @@ export function createBubbleColorRuntime(presets, cssText) {
       if (syncTimer) { clearTimeout(syncTimer); syncTimer = 0; }
       observer?.disconnect();
       observer = null;
+      railResizeObserver?.disconnect();
+      railResizeObserver = null;
+      observedResponses.clear();
       document.removeEventListener?.('click', onDocClick, true);
       document.removeEventListener?.('keydown', onDocKey, true);
+      globalThis.removeEventListener?.('resize', onResize);
       for (const btn of document.querySelectorAll?.('.agy-turn-color-btn') || []) btn.remove();
       for (const el of document.querySelectorAll?.('[data-agy-turn-color], [data-agy-turn-mark]') || []) {
         el.removeAttribute('data-agy-turn-color');
         el.removeAttribute('data-agy-turn-mark');
         el.style.removeProperty('--agy-turn-accent');
+      }
+      for (const el of document.querySelectorAll?.('[data-agy-no-rail]') || []) {
+        el.removeAttribute('data-agy-no-rail');
       }
       styleEl?.remove();
       styleEl = null;

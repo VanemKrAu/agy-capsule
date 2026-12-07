@@ -1308,6 +1308,20 @@ await test('Orchestrator inherits the main model color and the picker keeps its 
     assert.equal(await orch.getAttribute('aria-checked'), 'false');
     assert.equal(await width(), initialWidth, engine + ' must not affect menu width');
   }
+  const pickerBtn = page.locator('[data-el="modelPicker"]');
+  await orch.click();
+  assert.equal(await orch.getAttribute('aria-checked'), 'true');
+  assert.equal(await pickerBtn.locator('.dk-mp-text').textContent(), 'Gemini 4 Neon High');
+  assert.match(await pickerBtn.getAttribute('aria-label'), /Orchestrator Gemini 4 Neon High$/);
+  assert.equal(await pickerBtn.locator('.dk-mp-orch-ico').getAttribute('data-orch-icon'), 'prism');
+  assert.equal(await pickerBtn.locator('.dk-mp-text').evaluate(el => el.scrollWidth <= el.clientWidth), true, 'Gemini 4 Neon High fits without clipping under 18em');
+  for (const [prefIcon, expectedIcon] of [['gravity', 'gravity'], ['semicircle', 'semicircle'], ['none', 'prism'], ['prism', 'prism']]) {
+    Object.assign(data.prefs, { orchestratorIcon: prefIcon });
+    await apply(page, data);
+    assert.equal(await pickerBtn.locator('.dk-mp-orch-ico').getAttribute('data-orch-icon'), expectedIcon, `orchestratorIcon=${prefIcon} renders ${expectedIcon} on the pill`);
+  }
+  await orch.click();
+  assert.equal(await pickerBtn.locator('.dk-mp-orch-ico').count(), 0, 'turning Orchestrator off removes the leading icon');
   Object.assign(data.prefs, { orchestrator3dStyle: 'orbital', effortTheme: 'claude' });
   await apply(page, data);
   await page.locator('[data-family="Gemini 4 Hydrogen Extended"]').click();

@@ -21,6 +21,7 @@ import { createCloudTelemetryStore } from './cloud_telemetry.mjs';
 import { createUsageHistory } from './usage_history.mjs';
 import { createUsageLifecycle, hasSidebarUsageConsumer, hasLaunchUsageConsumer, hasDeckUsageConsumers } from './usage_lifecycle.mjs';
 import { buildLaunchView, createWallpaperStore, launchSignature } from './launch_panel.mjs';
+import { BG_WALLPAPER_MAX_BYTES, bgWallpaperSignature, buildBgWallpaperView, createBgWallpaperStore } from './bg_wallpaper.mjs';
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
 import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } from './version_check.mjs';
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
@@ -550,6 +551,71 @@ function saveLaunchWallpaper(data = {}) {
   return { ...prefs, item, items: wallpaperStore.list() };
 }
 
+// Custom background wallpaper: separate image-only gallery (PNG/JPG/WebP/GIF) pushed to the host page.
+const bgWallpaperStore = createBgWallpaperStore(undefined, BG_WALLPAPER_MAX_BYTES);
+function readBgWallpaper() {
+  const prefs = settingsStore.read();
+  if (prefs.bgWallpaperEnabled !== true) return null;
+  const wallpaper = prefs.bgWallpaper && prefs.bgWallpaper !== 'none' ? bgWallpaperStore.read(prefs.bgWallpaper) : null;
+  const view = buildBgWallpaperView(prefs, wallpaper?.key || '');
+  return { view, sig: bgWallpaperSignature(view), wallpaper };
+}
+function saveBgWallpaper(data = {}) {
+  const action = data?.action || (data?.read === true ? 'read' : data?.remove === true ? 'remove' : 'add');
+  if (action === 'list') {
+    const prefs = settingsStore.read();
+    const items = bgWallpaperStore.list();
+    return { items, activeId: prefs.bgWallpaper || 'none' };
+  }
+  if (action === 'read') {
+    const prefs = settingsStore.read();
+    const id = typeof data?.id === 'string' && data.id ? data.id : prefs.bgWallpaper;
+    const file = bgWallpaperStore.read(id);
+    return { id: file?.id || '', key: file?.key || '', kind: file?.kind || '', dataUrl: file?.dataUrl || '', focusX: file?.focusX ?? 50, focusY: file?.focusY ?? 50, zoom: file?.zoom ?? 100 };
+  }
+  if (action === 'select') {
+    const id = typeof data?.id === 'string' ? data.id : 'none';
+    if (id === 'none') {
+      const prefs = settingsStore.update({ bgWallpaper: 'none' });
+      return { ...prefs, items: bgWallpaperStore.list() };
+    }
+    const file = bgWallpaperStore.read(id);
+    if (!file) return { error: 'not_found' };
+    const prefs = settingsStore.update({ bgWallpaper: file.id, bgFocusX: file.focusX, bgFocusY: file.focusY, bgImageZoom: file.zoom });
+    return { ...prefs, items: bgWallpaperStore.list() };
+  }
+  if (action === 'crop' || action === 'meta') {
+    const prefs = settingsStore.read();
+    const id = typeof data?.id === 'string' && data.id ? data.id : prefs.bgWallpaper;
+    const focusX = Number.isFinite(Number(data?.focusX)) ? Math.round(Number(data.focusX)) : prefs.bgFocusX;
+    const focusY = Number.isFinite(Number(data?.focusY)) ? Math.round(Number(data.focusY)) : prefs.bgFocusY;
+    const zoom = Number.isFinite(Number(data?.zoom)) ? Math.round(Number(data.zoom)) : prefs.bgImageZoom;
+    if (id && id !== 'none') bgWallpaperStore.updateMeta(id, { focusX, focusY, zoom });
+    const next = id === prefs.bgWallpaper
+      ? settingsStore.update({ bgFocusX: focusX, bgFocusY: focusY, bgImageZoom: zoom })
+      : prefs;
+    return { ...next, items: bgWallpaperStore.list() };
+  }
+  if (action === 'remove') {
+    const prefs = settingsStore.read();
+    const id = typeof data?.id === 'string' && data.id ? data.id : undefined;
+    const res = bgWallpaperStore.remove(id);
+    let nextPrefs = prefs;
+    if (!id || prefs.bgWallpaper === id) {
+      const fallback = res.items[0];
+      nextPrefs = fallback
+        ? settingsStore.update({ bgWallpaper: fallback.id, bgFocusX: fallback.focusX, bgFocusY: fallback.focusY, bgImageZoom: fallback.zoom })
+        : settingsStore.update({ bgWallpaper: 'none' });
+    }
+    return { ...nextPrefs, items: res.items };
+  }
+  const result = bgWallpaperStore.add({ dataUrl: data?.dataUrl, html: data?.html, name: data?.name, thumb: data?.thumb });
+  if (result.error) return { error: result.error };
+  const item = result.item;
+  const prefs = settingsStore.update({ bgWallpaper: item.id, bgFocusX: item.focusX, bgFocusY: item.focusY, bgImageZoom: item.zoom });
+  return { ...prefs, item, items: bgWallpaperStore.list() };
+}
+
 // Input pet: the view plus any custom pictures, sent again only when either changes.
 const petImageStore = createPetImageStore();
 function readInputPet() {
@@ -575,7 +641,7 @@ const UI_HTML = createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
   updateRoute: UPDATE_ROUTE, diagnosticSystem, desktopPet: petSupported });
 
 const rememberCloudTelemetry = cloudTelemetryStore.set;
-export { inspectConversation, inspectUsage, readInputPet, readLaunchPanel, saveLaunchWallpaper, savePetImage, UI_HTML, parseGenRow, parseUsageRow, readConversationSnapshot, readConversationTimeline, readConversationUsage, rememberCloudTelemetry };
+export { inspectConversation, inspectUsage, readBgWallpaper, readInputPet, readLaunchPanel, saveBgWallpaper, saveLaunchWallpaper, savePetImage, UI_HTML, parseGenRow, parseUsageRow, readConversationSnapshot, readConversationTimeline, readConversationUsage, rememberCloudTelemetry };
 
 const isMain = (() => {
   try {
@@ -758,6 +824,7 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
     return prefs;
   }, 'POST');
   app.api('/api/launch-wallpaper', (data) => saveLaunchWallpaper(data), 'POST');
+  app.api('/api/bg-wallpaper', (data) => saveBgWallpaper(data), 'POST');
   app.api('/api/pet-image', (data) => savePetImage(data), 'POST');
   app.api(VERSION_ROUTE, async data => {
     const res = await checkVersion(data?.mode);
@@ -798,6 +865,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     readTimeline,
     sideChatEnabled: () => settingsStore.read().showSideChatCapsules === true,
     readLaunchPanel,
+    readBgWallpaper,
     readUsageData,
     readInputPet,
     readUpdateState,
@@ -814,6 +882,9 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
       wallpaperStore.read(startupPrefs.launchWallpaper);
     }
     if (startupPrefs.launchShowQuota !== false) quotaScheduler.setActive(true);
+  }
+  if (startupPrefs.bgWallpaperEnabled === true && startupPrefs.bgWallpaper && startupPrefs.bgWallpaper !== 'none') {
+    bgWallpaperStore.read(startupPrefs.bgWallpaper);
   }
   void injector.tick();
   let petTimer;

@@ -13,6 +13,7 @@ import { EFFORT_BAR_CSS, effortEffects, mountEffortBar, mountOrchestratorSwitch 
 import { BUBBLE_COLOR_CSS, BUBBLE_COLOR_PRESETS, createBubbleColorRuntime } from './bubble_colors.mjs';
 import { TIMELINE_CSS, createTimelineRuntime } from './conversation_timeline.mjs';
 import { LAUNCH_PANEL_CSS, createLaunchPanelRuntime } from './launch_panel.mjs';
+import { BG_WALLPAPER_CSS, createBgWallpaperRuntime } from './bg_wallpaper.mjs';
 import { INPUT_PET_CSS, PET_SPRITE_SVG, createInputPetRuntime } from './input_pet.mjs';
 import { createUpstreamEffort } from './effort_upstream.mjs';
 import { readCloudTrajectory } from './cloud_telemetry.mjs';
@@ -256,6 +257,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-name { color: inherit; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-effort { color: inherit; opacity: 0.7; font-weight: 350; }
+        #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-orch-ico { width: 13px; height: 13px; flex-shrink: 0; display: block; opacity: 0.68; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"] .dk-mp-down { width: 14px; height: 14px; flex-shrink: 0; display: block; }
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"]:hover,
         #deck-metrics-strip button.dk-pill[data-el="modelPicker"]:focus-visible,
@@ -2616,6 +2618,7 @@ function installRuntime(owner, hash) {
   const bubbleColors = createBubbleColorRuntime(BUBBLE_COLOR_PRESETS, BUBBLE_COLOR_CSS);
   const timeline = createTimelineRuntime(TIMELINE_CSS);
   const launchPanel = createLaunchPanelRuntime(LAUNCH_PANEL_CSS, findMainFooters);
+  const bgWallpaper = createBgWallpaperRuntime(BG_WALLPAPER_CSS);
   const inputPet = createInputPetRuntime(INPUT_PET_CSS, PET_SPRITE_SVG);
   const children = new Map();
   const childHosts = new Map();
@@ -2755,6 +2758,7 @@ function installRuntime(owner, hash) {
     if (render) bubbleColors.sync();
     if (render) { try { timeline.sync(); } catch {} }
     if (render) { try { launchPanel.sync(detected); } catch {} }
+    if (render) { try { bgWallpaper.sync(); } catch {} }
     if (render) { try { inputPet.sync(primaryEntry); } catch {} }
     return { primaryEntry, panes: [...mainHosts.values()], ids, sideIds, hasKnownChildAnchor: [...anchors.keys()].some(el => el.matches('[data-testid="subagent-tab-composer"], [data-testid="side-question-tab-composer"]')) };
   };
@@ -2805,6 +2809,7 @@ function installRuntime(owner, hash) {
         effortSync,
         bubbleColorSync,
         launch: launchPanel.state(),
+        bgWallpaper: bgWallpaper.state(),
         pet: inputPet.state(),
         usage: { sig: usageCapsuleState.sig },
         update: { sig: updateCapsuleState.sig },
@@ -2854,6 +2859,16 @@ function installRuntime(owner, hash) {
       if (caller < owner) return 'superseded';
       if (caller !== owner || disposed) return false;
       try { return launchPanel.applyWallpaper(key, url); } catch { return false; }
+    },
+    applyBgWallpaper(view, sig, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { return bgWallpaper.apply(view, sig); } catch { return false; }
+    },
+    applyBgWallpaperImage(key, url, caller) {
+      if (caller < owner) return 'superseded';
+      if (caller !== owner || disposed) return false;
+      try { return bgWallpaper.applyWallpaper(key, url); } catch { return false; }
     },
     applyUsageData(data, sig, caller) {
       if (caller < owner) return 'superseded';
@@ -2924,6 +2939,7 @@ function installRuntime(owner, hash) {
       bubbleColors.dispose();
       timeline.dispose();
       launchPanel.dispose();
+      bgWallpaper.dispose();
       inputPet.dispose();
       for (const [footer, entry] of [...mainHosts]) removeMain(footer, entry);
       for (const [anchor, entry] of [...childHosts]) removeChild(anchor, entry);
@@ -2939,8 +2955,8 @@ function installRuntime(owner, hash) {
 }
 
 export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling) {
-  const functions = [toView, createUsagePresentation, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
-  const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
+  const functions = [toView, createUsagePresentation, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createBgWallpaperRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
+  const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const BG_WALLPAPER_CSS=${JSON.stringify(BG_WALLPAPER_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
   const code = `(()=>{const INSTANCE_TS=${Number(owner)};if(globalThis.__agyCapsuleDeck?.owner>INSTANCE_TS)return 'superseded';${source}\nconst {escapeHtml,appearance,cacheView,contextBreakdown,quotaView,quotaStaleNote,makeRingSvg}=globalThis.__agyCapsulePresentation;\nreturn installRuntime(INSTANCE_TS,${JSON.stringify(hash)});})()`;
@@ -3312,6 +3328,20 @@ export function startDeckInjector(inspect, options = {}) {
                 const applied = await run(`globalThis.__agyCapsuleDeck?.applyLaunchPanel(${JSON.stringify(launch?.view ?? null)},${JSON.stringify(sig)},${owner})??false`);
                 if (applied === 'superseded') return await supersede();
               }
+            }
+          }
+          if (options.readBgWallpaper) {
+            const bgWp = await Promise.resolve().then(() => options.readBgWallpaper()).catch(() => null);
+            if (stopped) break;
+            const wallpaperKey = bgWp?.wallpaper?.key || '';
+            if ((state.bgWallpaper?.wallpaperKey || '') !== wallpaperKey) {
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyBgWallpaperImage(${JSON.stringify(wallpaperKey)},${JSON.stringify(bgWp?.wallpaper?.dataUrl || '')},${owner})??false`);
+              if (applied === 'superseded') return await supersede();
+            }
+            const sig = bgWp?.sig || '';
+            if ((state.bgWallpaper?.sig || '') !== sig) {
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyBgWallpaper(${JSON.stringify(bgWp?.view ?? null)},${JSON.stringify(sig)},${owner})??false`);
+              if (applied === 'superseded') return await supersede();
             }
           }
           const childPayloads = entry.lastChildPayloads ??= new Map();
