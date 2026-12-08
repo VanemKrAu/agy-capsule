@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 174;
+export const PANEL_VERSION = 177;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -67,6 +67,15 @@ const PV_CARD_PREVIEW = {
   showModelUsage: `<div class="pv-usage-bars">${[[5, 3], [8, 2], [4, 6], [9, 5], [6, 2], [10, 7], [7, 4], [3, 2]].map(([lower, upper]) => `<span><i style="height:${upper}px;background:#e86a24"></i><i style="height:${lower}px;background:#388bfd"></i></span>`).join('')}</div>`,
   showContextHistory: `<div class="pv-ctx-history"><svg width="92" height="18" viewBox="0 0 92 18" fill="none"><path d="M2 15 L18 11 L34 4 L40 14 L58 8 L74 3 L80 12 L90 9 L90 17 L2 17 Z" fill="rgba(56,139,253,0.16)"/><polyline points="2,15 18,11 34,4 40,14 58,8 74,3 80,12 90,9" stroke="#388bfd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="14" r="2.2" fill="#d4940a"/><circle cx="80" cy="12" r="2.2" fill="#d4940a"/></svg></div>`,
 };
+
+const renderScopeHeader = (scope, titleKey, capsuleKey, sidebarKey) => `
+    <div class="settings-scope settings-scope-has-toggles" data-settings-scope="${scope}">
+      <span class="settings-scope-label" data-i18n="${titleKey}"></span>
+      <span class="scope-toggles">
+        <button type="button" class="scope-toggle" data-surface-toggle="${capsuleKey}" data-surface-scope="${scope}" data-surface-kind="capsule" data-active="${DEFAULT_SETTINGS[capsuleKey]}" aria-pressed="${DEFAULT_SETTINGS[capsuleKey]}"><span data-i18n="surfaceCapsule"></span></button>
+        <button type="button" class="scope-toggle" data-surface-toggle="${sidebarKey}" data-surface-scope="${scope}" data-surface-kind="sidebar" data-active="${DEFAULT_SETTINGS[sidebarKey]}" aria-pressed="${DEFAULT_SETTINGS[sidebarKey]}"><span data-i18n="surfaceSidebar"></span></button>
+      </span>
+    </div>`;
 
 const renderCheckCard = ({ id, helpId = id, key, tip = '', checked = false, preview = PV_CARD_PREVIEW[key] || '' }) => `
   <div class="setting-card${tip ? ' metric-setting' : ''}" data-setting-card="${key}" data-checked="${checked}">
@@ -189,9 +198,51 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       align-items: start;
       min-width: 0;
     }
-    .divider:has(+ #quota-root:empty) {
+    .divider:has(+ #quota-root:empty),
+    .divider:has(+ #quota-root[hidden]),
+    .stats-context[hidden] + .divider {
       display: none;
     }
+    .sidebar-alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: var(--agy-section-gap, 6px);
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid color-mix(in srgb, #e5534b 36%, var(--border, rgba(142, 142, 147, 0.28)));
+      background: color-mix(in srgb, #e5534b 10%, var(--background, #141414));
+      color: var(--foreground, #ebebeb);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .sidebar-alert[hidden] { display: none; }
+    .sidebar-alert[data-alert-mode="queue"] {
+      border-color: color-mix(in srgb, #d4940a 40%, var(--border, rgba(142, 142, 147, 0.28)));
+      background: color-mix(in srgb, #d4940a 10%, var(--background, #141414));
+    }
+    .sidebar-alert-ico { width: 15px; height: 15px; flex: none; margin-top: 1px; color: #f47067; }
+    .sidebar-alert[data-alert-mode="queue"] .sidebar-alert-ico { color: #e3b341; }
+    .sidebar-alert[data-alert-mode="error"] [data-alert-icon="queue"],
+    .sidebar-alert[data-alert-mode="queue"] [data-alert-icon="error"] { display: none; }
+    .sidebar-alert-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .sidebar-alert-title { font-weight: 600; color: #f47067; }
+    .sidebar-alert[data-alert-mode="queue"] .sidebar-alert-title { color: #e3b341; }
+    .sidebar-alert-detail { color: var(--foreground, #ebebeb); opacity: .9; word-break: break-word; }
+    .sidebar-alert-diag { font-size: 11px; color: var(--muted-foreground, #8e8e93); word-break: break-word; }
+    .sidebar-alert-diag:empty { display: none; }
+    .sidebar-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 28px 12px;
+      text-align: center;
+      color: var(--muted-foreground, #8e8e93);
+      font-size: 12.5px;
+    }
+    .sidebar-empty[hidden] { display: none; }
     .cache-bar {
       display: flex;
       justify-content: space-between;
@@ -489,13 +540,24 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .nowrap { white-space: nowrap; }
     .settings-scope { display: flex; align-items: center; gap: 7px; margin-top: 12px; padding: 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--foreground, #ebebeb); letter-spacing: .01em; }
     .settings-scope::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: var(--agy-theme-accent, #3b82f6); flex: none; }
-    #sidebar-settings > .settings-scope[data-settings-scope] { cursor: pointer; user-select: none; padding: 6px 6px 5px 4px; border-radius: 5px; transition: background .12s ease; }
-    #sidebar-settings > .settings-scope[data-settings-scope]:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 5%, transparent); }
+    #sidebar-settings > .settings-scope[data-settings-scope] { cursor: pointer; user-select: none; margin-top: 7px; padding: 5px 8px; border-radius: 6px; font-size: 13px; font-weight: 600; line-height: 1.3; background: color-mix(in srgb, var(--foreground, #ebebeb) 5.5%, var(--background, #141414)); border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.26)) 60%, transparent); transition: background .12s ease, border-color .12s ease; }
+    #sidebar-settings > .settings-scope[data-settings-scope]::before { display: none; }
+    #sidebar-settings > .settings-scope[data-settings-scope]:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 8.5%, var(--background, #141414)); border-color: color-mix(in srgb, var(--border, rgba(142,142,147,.42)) 85%, transparent); }
     #sidebar-settings > .settings-scope[data-settings-scope]:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
-    #sidebar-settings > .settings-scope[data-settings-scope]::after { content: ''; width: 5px; height: 5px; margin-left: auto; margin-right: 4px; flex: none; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; opacity: .55; transform: translateY(-1px) rotate(45deg); transition: transform .16s ease, opacity .14s ease; }
+    #sidebar-settings > .settings-scope[data-settings-scope]::after { content: ''; width: 5px; height: 5px; margin-left: auto; margin-right: 2px; flex: none; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; opacity: .55; transform: translateY(-1px) rotate(45deg); transition: transform .16s ease, opacity .14s ease; }
     #sidebar-settings > .settings-scope[data-settings-scope]:hover::after { opacity: .9; }
     #sidebar-settings > .settings-scope[data-settings-scope][data-collapsed="true"]::after { transform: translateY(0) rotate(-45deg); }
     #sidebar-settings > [data-scope-hidden="true"] { display: none !important; }
+    .settings-scope-has-toggles { gap: 10px; }
+    .settings-scope-has-toggles > .settings-scope-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .settings-scope-has-toggles > .scope-toggles { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+    .scope-toggle { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground, #a2a2a9); font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background .12s ease, color .12s ease, opacity .12s ease; }
+    .scope-toggle:hover { background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); color: var(--foreground, #ebebeb); opacity: 1; }
+    .scope-toggle:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
+    .scope-toggle[data-active="true"] { color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
+    .scope-toggle[data-active="true"]::after { content: "✓"; font-size: 11px; font-weight: 600; color: var(--agy-theme-accent, #3b82f6); }
+    .scope-toggle[data-active="false"] { opacity: .42; }
+    [data-surface-dim="true"] { opacity: .45; }
     @media(prefers-reduced-motion:reduce) { #sidebar-settings > .settings-scope[data-settings-scope]::after { transition: none; } }
     .settings-scope.metric-setting { position: relative; }
     .settings-scope.metric-setting > .setting-head:focus-visible { outline: 2px solid #388bfd; outline-offset: 2px; border-radius: 4px; }
@@ -971,7 +1033,6 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-model-empty { font-size: 11.5px; color: var(--muted-foreground, #8e8e93); padding: 2px 2px 0; }
     .pv-usage-cap-strip { display: inline-flex; align-items: center; gap: 4px; }
     .pv-pill-usage { transition: opacity .18s ease; }
-    [data-setting-card="showUsageCapsule"][data-checked="false"] .pv-pill-usage { opacity: .35; }
     .pv-usage-heat { display: flex; gap: 2px; transition: opacity .18s ease; }
     .pv-usage-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; transition: opacity .18s ease; }
     .pv-usage-bars > span { display: flex; flex-direction: column; width: 6px; border-radius: 1.5px 1.5px 0 0; overflow: hidden; }
@@ -1228,8 +1289,17 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     <div id="health-code"></div>
   </aside>
   <div class="panel sidebar-view" id="sidebar-stats" role="tabpanel" aria-labelledby="sidebar-tab-stats" tabindex="0">
+    <div class="sidebar-alert" id="sidebar-alert" data-alert-mode="none" role="status" hidden>
+      <svg class="sidebar-alert-ico" data-alert-icon="error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+      <svg class="sidebar-alert-ico" data-alert-icon="queue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+      <div class="sidebar-alert-body">
+        <div class="sidebar-alert-title" id="sidebar-alert-heading"></div>
+        <div class="sidebar-alert-detail" id="sidebar-alert-detail"></div>
+        <div class="sidebar-alert-diag" id="sidebar-alert-diag"></div>
+      </div>
+    </div>
     <div class="stats-layout">
-      <section class="stats-context">
+      <section class="stats-context" id="stats-context">
         <div class="cache-bar" id="row-cached">
           <div class="cache-left"><span data-i18n="cache">Cache</span><span class="cache-pct" id="val-cache-hit">0%</span><span class="dot" id="dot-cached" style="display:inline-flex;align-items:center;justify-content:center;background:transparent"></span></div>
           <span class="cache-meter" id="cache-meter" hidden><span id="cache-meter-fill"></span></span>
@@ -1297,6 +1367,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <div class="usage-block" id="usage-models" hidden></div>
       </section>
       <div class="usage-calendar" id="usage-calendar" role="dialog" aria-modal="false" hidden></div>
+    </div>
+    <div class="sidebar-empty" id="sidebar-empty" hidden>
+      <div data-i18n="sidebarEmptyTitle"></div>
+      <button type="button" class="pv-swatch" id="sidebar-empty-action" data-i18n="sidebarEmptyAction"></button>
     </div>
   </div>
   <div class="usage-tooltip" id="usage-tooltip" role="tooltip" hidden></div>
@@ -1386,7 +1460,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       ['fast', 'animFast', '<span data-i18n="animFast"></span>'],
     ])}
 
-    <div class="settings-scope" data-settings-scope="session" data-i18n="sessionCapsuleSection"></div>
+    ${renderScopeHeader('session', 'sessionCapsuleSection', 'showSessionCapsule', 'showSessionSidebar')}
     ${renderPickCard('cacheIndicator', [
       ['icon', 'cacheIndicatorIcon', PV_SVG.check],
       ['ring', 'ring', PV_SVG.ring],
@@ -1534,7 +1608,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     </div>
     ${renderCheckCard({ id: 'setting-show-conversation-usage', key: 'showConversationUsage', checked: DEFAULT_SETTINGS.showConversationUsage })}
 
-    <div class="settings-scope" data-settings-scope="quota" data-i18n="quotaCapsuleSection"></div>
+    ${renderScopeHeader('quota', 'quotaCapsuleSection', 'showQuotaCapsule', 'showQuotaSidebar')}
     ${renderPickCard('quotaIndicator', [
       ['ring', 'ring', PV_SVG.ring],
       ['bar', 'bar', '<span class="pv-ico-bar"><i></i></span>'],
@@ -1547,13 +1621,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     ${renderCheckCard({ id: 'setting-highlight-active-model', key: 'highlightActiveModel', checked: false })}
     ${!ide ? renderCheckCard({ id: 'setting-export-quota-json', key: 'exportQuotaJson', tip: 'exportQuotaJsonTip', checked: DEFAULT_SETTINGS.exportQuotaJson }) : ''}
 
-    <div class="settings-scope" data-settings-scope="usage" data-i18n="usageSection"></div>
-    ${renderCheckCard({ id: 'setting-usage-capsule', helpId: 'usage-capsule', key: 'showUsageCapsule', tip: 'showUsageCapsuleTip', checked: DEFAULT_SETTINGS.showUsageCapsule })}
+    ${renderScopeHeader('usage', 'usageSection', 'showUsageCapsule', 'showUsageSidebar')}
     ${renderCheckCard({ id: 'setting-usage-activity', helpId: 'usage-scope', key: 'showUsageActivity', tip: 'usageSectionTip', checked: DEFAULT_SETTINGS.showUsageActivity })}
     ${renderCheckCard({ id: 'setting-model-usage', key: 'showModelUsage', checked: DEFAULT_SETTINGS.showModelUsage })}
     ${renderCheckCard({ id: 'setting-usage-tooltip-delay', helpId: 'usage-tooltip-delay', key: 'usageTooltipDelay', tip: 'usageTooltipDelayTip', checked: DEFAULT_SETTINGS.usageTooltipDelay })}
 
-    <div class="settings-scope" data-settings-scope="alert" data-i18n="alertCapsuleSection"></div>
+    ${renderScopeHeader('alert', 'alertCapsuleSection', 'showAlertCapsule', 'showAlertSidebar')}
     ${renderCheckCard({ id: 'setting-request-errors', key: 'showRequestErrors', checked: true })}
     <div class="setting-card setting-threshold-card" data-setting-card="showQueueWarnings" data-checked="${DEFAULT_SETTINGS.showQueueWarnings}" data-editing="false">
       <div class="setting-head">
@@ -2025,7 +2098,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       positionUsageTip(target, tip);
     }
     function usageBlocks() {
-      return { activity: prefs.showUsageActivity === true, models: prefs.showModelUsage === true };
+      const enabled = prefs.showUsageSidebar !== false;
+      return { activity: enabled && prefs.showUsageActivity === true, models: enabled && prefs.showModelUsage === true };
     }
     function usageEnabled() {
       const shown = usageBlocks();
@@ -3033,10 +3107,67 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         swatch.removeAttribute('title');
       }
       syncCollapsedSections();
+      syncSurfaceControls();
       syncConversation();
       renderUsage();
       if (sidebarView === 'stats') replayStats();
       if (lastData) renderHealthNotice();
+    }
+    const SURFACE_SCOPES = {
+      session: { capsule: 'showSessionCapsule', sidebar: 'showSessionSidebar' },
+      quota: { capsule: 'showQuotaCapsule', sidebar: 'showQuotaSidebar' },
+      usage: { capsule: 'showUsageCapsule', sidebar: 'showUsageSidebar' },
+      alert: { capsule: 'showAlertCapsule', sidebar: 'showAlertSidebar' },
+    };
+    function syncSurfaceControls() {
+      for (const btn of document.querySelectorAll('[data-surface-toggle]')) {
+        const key = btn.dataset.surfaceToggle;
+        const active = prefs[key] === true;
+        btn.dataset.active = String(active);
+        btn.setAttribute('aria-pressed', String(active));
+        const tipKey = key === 'showUsageCapsule' ? 'showUsageCapsuleTip'
+          : btn.dataset.surfaceKind === 'capsule' ? 'surfaceCapsuleTip' : 'surfaceSidebarTip';
+        btn.title = settingsLabels[tipKey] || '';
+      }
+      const setDim = (key, dim) => {
+        const card = document.querySelector('#sidebar-settings [data-setting-card="' + key + '"]');
+        if (card) card.dataset.surfaceDim = String(Boolean(dim));
+      };
+      const sessCap = prefs.showSessionCapsule !== false;
+      const sessSide = prefs.showSessionSidebar !== false;
+      const sessBothOff = !sessCap && !sessSide;
+      for (const k of ['showCacheHitInFooter', 'showSpeed']) setDim(k, !sessCap);
+      for (const k of ['cacheIndicator', 'showCacheWarnings', 'showContextWarnings', 'showCompactionCount', 'showContextBreakdown', 'showRequestMetrics', 'showTurnMetrics', 'showConversationUsage']) setDim(k, sessBothOff);
+      const quotaBothOff = prefs.showQuotaCapsule === false && prefs.showQuotaSidebar === false;
+      for (const k of ['quotaIndicator', 'resetFormat', 'hideUnavailableQuota', 'highlightActiveModel']) setDim(k, quotaBothOff);
+      const usageCap = prefs.showUsageCapsule === true;
+      const usageSide = prefs.showUsageSidebar === true;
+      for (const k of ['showUsageActivity', 'showModelUsage']) setDim(k, !usageSide);
+      setDim('usageTooltipDelay', !usageCap && !usageSide);
+      const alertBothOff = prefs.showAlertCapsule === false && prefs.showAlertSidebar === false;
+      for (const k of ['showRequestErrors', 'showQueueWarnings']) setDim(k, alertBothOff);
+
+      const statsContextEl = document.getElementById('stats-context');
+      if (statsContextEl) statsContextEl.hidden = !sessSide;
+      const quotaRootEl = document.getElementById('quota-root');
+      if (quotaRootEl) quotaRootEl.hidden = prefs.showQuotaSidebar === false;
+      const alertEl = document.getElementById('sidebar-alert');
+      if (alertEl && prefs.showAlertSidebar === false) alertEl.hidden = true;
+      const emptyEl = document.getElementById('sidebar-empty');
+      if (emptyEl) {
+        const allOff = !sessSide && prefs.showQuotaSidebar === false && !usageEnabled() && prefs.showAlertSidebar === false;
+        emptyEl.hidden = !allOff;
+      }
+    }
+    function applyAutoCollapse(patch, scope, nextCapsule, nextSidebar) {
+      const pair = SURFACE_SCOPES[scope];
+      if (!pair) return;
+      const wasBothOff = prefs[pair.capsule] !== true && prefs[pair.sidebar] !== true;
+      const isBothOff = !nextCapsule && !nextSidebar;
+      if (wasBothOff === isBothOff) return;
+      const current = Array.isArray(prefs.collapsedSettingsSections) ? prefs.collapsedSettingsSections : [];
+      if (isBothOff && !current.includes(scope)) patch.collapsedSettingsSections = [...current, scope];
+      else if (!isBothOff && current.includes(scope)) patch.collapsedSettingsSections = current.filter(item => item !== scope);
     }
     function syncCollapsedSections() {
       const collapsed = new Set(Array.isArray(prefs.collapsedSettingsSections) ? prefs.collapsedSettingsSections : []);
@@ -3074,14 +3205,43 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     {
       const settingsContainer = document.getElementById('sidebar-settings');
       for (const header of settingsContainer?.querySelectorAll(':scope > .settings-scope[data-settings-scope]') || []) {
-        header.addEventListener('click', () => toggleSettingsSection(header.dataset.settingsScope));
+        header.addEventListener('click', event => {
+          if (event.target.closest('.scope-toggles')) return;
+          toggleSettingsSection(header.dataset.settingsScope);
+        });
         header.addEventListener('keydown', event => {
+          if (event.target !== header) return;
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             toggleSettingsSection(header.dataset.settingsScope);
           }
         });
       }
+      for (const btn of settingsContainer?.querySelectorAll('[data-surface-toggle]') || []) {
+        btn.addEventListener('click', event => {
+          event.stopPropagation();
+          const key = btn.dataset.surfaceToggle;
+          const scope = btn.dataset.surfaceScope;
+          const pair = SURFACE_SCOPES[scope];
+          if (!key || !pair) return;
+          const nextVal = !(prefs[key] === true);
+          const patch = { [key]: nextVal };
+          if (scope === 'usage' && key === 'showUsageSidebar' && nextVal && !prefs.showUsageActivity && !prefs.showModelUsage) {
+            patch.showUsageActivity = true;
+            patch.showModelUsage = true;
+          }
+          if (scope === 'alert' && nextVal && prefs.showRequestErrors === false && prefs.showQueueWarnings === false) {
+            patch.showRequestErrors = true;
+            patch.showQueueWarnings = true;
+          }
+          const nextCapsule = key === pair.capsule ? nextVal : prefs[pair.capsule] === true;
+          const nextSidebar = key === pair.sidebar ? nextVal : prefs[pair.sidebar] === true;
+          applyAutoCollapse(patch, scope, nextCapsule, nextSidebar);
+          void saveSettings(patch);
+        });
+      }
+      const emptyAction = document.getElementById('sidebar-empty-action');
+      if (emptyAction) emptyAction.addEventListener('click', () => selectSidebarView('settings', true));
     }
     applySettings(prefs);
     let panelLocked = false;
@@ -3105,8 +3265,11 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
     let pendingPatch = null;
     let savedUsageTouched = false;
-    function touchesUsageSetting(patch) { return patch != null && ('showUsageActivity' in patch || 'showModelUsage' in patch); }
+    function touchesUsageSetting(patch) { return patch != null && ('showUsageActivity' in patch || 'showModelUsage' in patch || 'showUsageSidebar' in patch); }
     async function saveSettings(patch) {
+        if (patch != null && !('showUsageSidebar' in patch) && (patch.showUsageActivity === true || patch.showModelUsage === true)) {
+          patch = { ...patch, showUsageSidebar: true };
+        }
         if (touchesUsageSetting(patch)) savedUsageTouched = true;
         if (savingSettings) {
           pendingPatch = { ...(pendingPatch || {}), ...patch };
@@ -3190,6 +3353,30 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         const value = select.type === 'checkbox' ? select.checked !== (select.name === 'modelEffortPicker') : select.value;
         const patch = { [select.name]: value };
         if (select.name === 'showSpeed' && !value) patch.speedAnimation = false;
+        if (select.name === 'showUsageActivity' || select.name === 'showModelUsage') {
+          const nextAct = select.name === 'showUsageActivity' ? value : prefs.showUsageActivity === true;
+          const nextMod = select.name === 'showModelUsage' ? value : prefs.showModelUsage === true;
+          if (value && prefs.showUsageSidebar !== true) {
+            patch.showUsageSidebar = true;
+            applyAutoCollapse(patch, 'usage', prefs.showUsageCapsule === true, true);
+          } else if (!nextAct && !nextMod && prefs.showUsageSidebar === true) {
+            patch.showUsageSidebar = false;
+            applyAutoCollapse(patch, 'usage', prefs.showUsageCapsule === true, false);
+          }
+        }
+        if (select.name === 'showRequestErrors' || select.name === 'showQueueWarnings') {
+          const nextErr = select.name === 'showRequestErrors' ? value : prefs.showRequestErrors !== false;
+          const nextQueue = select.name === 'showQueueWarnings' ? value : prefs.showQueueWarnings !== false;
+          if (value && prefs.showAlertCapsule === false && prefs.showAlertSidebar === false) {
+            patch.showAlertCapsule = true;
+            patch.showAlertSidebar = true;
+            applyAutoCollapse(patch, 'alert', true, true);
+          } else if (!nextErr && !nextQueue && (prefs.showAlertCapsule !== false || prefs.showAlertSidebar !== false)) {
+            patch.showAlertCapsule = false;
+            patch.showAlertSidebar = false;
+            applyAutoCollapse(patch, 'alert', false, false);
+          }
+        }
         if (select.name === 'launchArrangement' || select.name === 'launchStyle') {
           const wasVertOverlay = prefs.launchArrangement === 'vertical' && prefs.launchStyle !== 'split';
           const nextArr = select.name === 'launchArrangement' ? value : prefs.launchArrangement;
@@ -3989,7 +4176,18 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       const now = Date.now();
       const generation = d.requestTimingAvailable === false ? null : d.generation;
       // Time can change what is shown even when the response is identical.
-      const alert = presentation.alertView(d, prefs, labels, now);
+      const alert = presentation.alertView(d, prefs, labels, now, !!d.turnSpeed?.hasActiveStep);
+      const alertEl = document.getElementById('sidebar-alert');
+      if (alertEl) {
+        const showAlert = prefs.showAlertSidebar !== false && alert.visible;
+        alertEl.hidden = !showAlert;
+        alertEl.dataset.alertMode = showAlert ? alert.mode : 'none';
+        if (showAlert) {
+          document.getElementById('sidebar-alert-heading').textContent = alert.heading || alert.label || '';
+          document.getElementById('sidebar-alert-detail').textContent = alert.detail || '';
+          document.getElementById('sidebar-alert-diag').textContent = alert.diagnostic || '';
+        }
+      }
       const elapsed = prefs.showTurnMetrics && d.turnMetrics
         ? presentation.turnMetricsText(d.turnMetrics, labels, now).elapsed : '';
       const sig = JSON.stringify([prefsSig, d.contextTokens, d.maxContextTokens, d.cachedIn, d.uncachedIn,
@@ -4024,8 +4222,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         statsSig = sig;
       }
       renderContextHistory(d.contextHistory, Boolean(d.contextEstimate));
-      renderCache(d, now);
-      renderQuota(d.quotaGroups, now, d.quotaStaleAt, d.quotaPaused === true);
+      if (prefs.showSessionSidebar !== false) renderCache(d, now);
+      if (prefs.showQuotaSidebar !== false) renderQuota(d.quotaGroups, now, d.quotaStaleAt, d.quotaPaused === true);
+      else {
+        const root = document.getElementById('quota-root');
+        if (root && root.childElementCount) { root.replaceChildren(); quotaSig = ''; }
+      }
     }
 
     const SVG_NS = 'http://www.w3.org/2000/svg';

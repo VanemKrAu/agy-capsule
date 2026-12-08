@@ -111,7 +111,9 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       outputTip: "Output of latest request",
       ttftTip: "First-token wait to total duration of the latest request.",
       totalTimeTip: "Request duration (TTFT + stream); excludes tool execution.",
-      appearanceSection: 'Global appearance', featuresSection: 'Features', sessionCapsuleSection: 'Session capsule', quotaCapsuleSection: 'Quota capsule', alertCapsuleSection: 'Alert capsule', chatWindowSection: 'Chat window', usageSection: 'Usage capsule',
+      appearanceSection: 'Global appearance', featuresSection: 'Features', sessionCapsuleSection: 'Session', quotaCapsuleSection: 'Quota', alertCapsuleSection: 'Alerts', chatWindowSection: 'Chat window', usageSection: 'Usage',
+      surfaceCapsule: 'Capsule', surfaceSidebar: 'Sidebar', surfaceCapsuleTip: 'Show in input bar capsule', surfaceSidebarTip: 'Show in sidebar',
+      sidebarEmptyTitle: 'No sidebar modules enabled', sidebarEmptyAction: 'Open settings',
       fxSliderSection: 'Effort slider', fxOrchestratorSection: 'Orchestrator capsule', fxPreviewSection: 'Live preview',
       effortMotion: 'Animation speed', motionFast: 'Fast', motionFull: 'Slow',
       effortTicks: 'Tier marks', ticksHighlight: 'Bright', ticksDim: 'Dim', ticksHidden: 'Hidden',
@@ -284,7 +286,9 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       outputTip: "最近一次请求输出",
       ttftTip: "首字等待耗时 – 单次请求总耗时（已包含首字等待）。",
       totalTimeTip: "请求总耗时（首字等待 + 流式输出，不含工具执行）。",
-      appearanceSection: '全局外观', featuresSection: '功能', sessionCapsuleSection: '会话胶囊', quotaCapsuleSection: '额度胶囊', alertCapsuleSection: '提醒胶囊', chatWindowSection: '聊天窗口', usageSection: '用量胶囊',
+      appearanceSection: '全局外观', featuresSection: '功能', sessionCapsuleSection: '会话', quotaCapsuleSection: '额度', alertCapsuleSection: '提醒', chatWindowSection: '聊天窗口', usageSection: '用量',
+      surfaceCapsule: '胶囊', surfaceSidebar: '侧栏', surfaceCapsuleTip: '在输入框底部显示胶囊', surfaceSidebarTip: '在侧边栏中显示',
+      sidebarEmptyTitle: '当前未开启任何侧边栏模块', sidebarEmptyAction: '前往设置',
       fxSliderSection: '思考强度滑条', fxOrchestratorSection: 'Orchestrator 胶囊', fxPreviewSection: '实时预览',
       effortMotion: '动画速度', motionFast: '快速', motionFull: '慢速',
       effortTicks: '刻度点', ticksHighlight: '亮白显示', ticksDim: '全部同色', ticksHidden: '隐藏',
@@ -457,7 +461,9 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       outputTip: "最近一次請求輸出",
       ttftTip: "首字等待耗時 – 單次請求總耗時（已包含首字等待）。",
       totalTimeTip: "請求總耗時（首字等待 + 串流輸出，不含工具執行）。",
-      appearanceSection: '全域外觀', featuresSection: '功能', sessionCapsuleSection: '會話膠囊', quotaCapsuleSection: '額度膠囊', alertCapsuleSection: '提醒膠囊', chatWindowSection: '聊天視窗', usageSection: '用量膠囊',
+      appearanceSection: '全域外觀', featuresSection: '功能', sessionCapsuleSection: '會話', quotaCapsuleSection: '額度', alertCapsuleSection: '提醒', chatWindowSection: '聊天視窗', usageSection: '用量',
+      surfaceCapsule: '膠囊', surfaceSidebar: '側欄', surfaceCapsuleTip: '在輸入框底部顯示膠囊', surfaceSidebarTip: '在側邊欄中顯示',
+      sidebarEmptyTitle: '目前未開啟任何側邊欄模組', sidebarEmptyAction: '前往設定',
       fxSliderSection: '思考強度滑條', fxOrchestratorSection: 'Orchestrator 膠囊', fxPreviewSection: '即時預覽',
       effortMotion: '動畫速度', motionFast: '快速', motionFull: '慢速',
       effortTicks: '刻度點', ticksHighlight: '亮白顯示', ticksDim: '全部同色', ticksHidden: '隱藏',
@@ -844,17 +850,18 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     for (const node of root.querySelectorAll('[data-request-error]')) {
       node.textContent = view[node.dataset.requestError];
     }
+    const capsuleVisible = view.visible && prefs.showAlertCapsule !== false;
     const group = root.querySelector('[data-el="grpError"]');
     if (group) {
-      group.hidden = !view.visible;
-      group.dataset.alertMode = view.mode;
+      group.hidden = !capsuleVisible;
+      group.dataset.alertMode = capsuleVisible ? view.mode : 'none';
       const prefix = view.mode === 'queue' ? t.queueHeading : t.requestFailure;
       const pill = group.querySelector('.dk-pill');
       pill.setAttribute('aria-label', `${prefix}: ${view.label}`);
       if (view.mode === 'queue') pill.removeAttribute('title');
       else pill.title = [view.heading || view.label, view.detail, view.diagnostic].filter(Boolean).join('\n');
     }
-    return view;
+    return group ? { ...view, visible: capsuleVisible } : view;
   }
   function generationText(g = {}, t = dictionaries.en) {
     const seconds = n => n !== null && n !== undefined && Number.isFinite(n) ? n.toFixed(1) + 's' : '—';

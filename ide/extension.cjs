@@ -14,9 +14,11 @@ exports.activate = async function activate(context) {
     import('./host.mjs'), import('../agy-capsule/sidecars/agy_capsule/conversation_db.mjs'), import('../agy-capsule/sidecars/agy_capsule/sqlite_cache.mjs'),
     import('../agy-capsule/sidecars/agy_capsule/usage_history.mjs'), import('../agy-capsule/sidecars/agy_capsule/ui.mjs'), import('./sidebar.mjs'),
   ]);
-  const [{ ideComposerSession }, { startDeckInjector, createQuotaSnapshot }, { createSettingsStore }] = await Promise.all([
+  const [{ ideComposerSession }, { startDeckInjector, createQuotaSnapshot }, { createSettingsStore },
+    { hasDeckConversationConsumer, hasSidebarConversationConsumer, hasSidebarQuotaConsumer, hasSidebarUsageConsumer }] = await Promise.all([
     import('./composer.mjs'), import('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs'),
     import('../agy-capsule/sidecars/agy_capsule/settings.mjs'),
+    import('../agy-capsule/sidecars/agy_capsule/usage_lifecycle.mjs'),
   ]);
   const [{ resolveDataRoots, diagnoseConversation }, { createIdeCloudFallback },
     { readComposerBilling, userBillingMode, quotaAvailability }] = await Promise.all([
@@ -31,7 +33,7 @@ exports.activate = async function activate(context) {
   const store = createSettingsStore(file);
   if (!existsSync(file)) {
     const config = vscode.workspace.getConfiguration('agyCapsule');
-    store.update({ ...createSettingsStore().read(), showUsageActivity: true, showModelUsage: true,
+    store.update({ ...createSettingsStore().read(), showUsageSidebar: true, showUsageActivity: true, showModelUsage: true,
       showTurnMetrics: true, modelEffortPicker: true, showEffortBar: true,
       showSpeed: config.get('showSpeed', true), showCacheHitInFooter: config.get('showCacheHit', false) });
   }
@@ -95,15 +97,21 @@ exports.activate = async function activate(context) {
       () => (vscode.workspace.workspaceFolders || []).map(f => f.uri.toString()));
     const fallback = cloud;
     const inspect = (chat, _exact, child, estimate) => {
-      const path = composerRoots.directory && conversationPath(composerRoots.directory, chat);
       const prefs = store.read();
+      const needConv = hasDeckConversationConsumer(prefs);
+      const needQuota = (!child || child === 'side') && prefs.showQuotaCapsule !== false;
+      if (!needConv) {
+        if (child && (child !== 'side' || !needQuota)) return null;
+        return { prefs, ...(child === 'side' && { subagent: { model: '', side: true } }), useComposerQuota: needQuota };
+      }
+      const path = composerRoots.directory && conversationPath(composerRoots.directory, chat);
       const data = (path && cache.read(path, prefs.showTurnMetrics)) ?? fallback.read(chat, prefs.showTurnMetrics, child);
       if (child && (child === 'side' ? !data : !data?.subagent)) return null;
       // Composer always follows its own chat, even when Explorer pins a historical chat.
       const validEstimate = estimate && !data?.subagent && !(data?.contextRequestIndex > estimate.generatorMetadataIndex);
       return { ...data, ...(validEstimate && { contextEstimate: estimate }),
         prefs, ...(child === 'side' && { subagent: { model: '', side: true } }),
-        useComposerQuota: true,
+        useComposerQuota: needQuota,
       };
     };
     const usageCache = { at: 0, data: null, sig: '', scanning: false };
@@ -119,7 +127,10 @@ exports.activate = async function activate(context) {
       return { data: usageCache.data, sig: usageCache.sig || 'loading' };
     };
     const instance = startDeckInjector(inspect, { ...session, instanceTs: Date.now(), readBillingMode: readComposerBilling,
-      needsCloudTelemetry: fallback.needsCloudTelemetry, onCloudTelemetry: fallback.onCloudTelemetry,
+      needsCloudTelemetry: chat => {
+        const prefs = store.read();
+        return (hasDeckConversationConsumer(prefs) || hasSidebarConversationConsumer(prefs)) && fallback.needsCloudTelemetry(chat);
+      }, onCloudTelemetry: fallback.onCloudTelemetry,
       onStatus: state => { if (footer === instance && state !== 'ok') maintenance.observeCdp(state); },
       onMounted: mounted => { if (footer === instance && mounted) maintenance.observeCdp('ok'); },
       onQuota(sample) { if (footer === instance) poolCache.observe(sample); },
@@ -141,29 +152,30 @@ exports.activate = async function activate(context) {
     '/api/context': () => {
       selectChat();
       const prefs = store.read(), diag = diagnoseConversation(roots, id), path = diag.path;
-      const local = path && cache.read(path, prefs.showTurnMetrics);
-      const remote = !local && !path && dir === composerRoots.directory && cloud.read(id, prefs.showTurnMetrics);
-      const data = local || remote;
-      const estimate = footer?.contextEstimate(id);
-      const pools = poolCache.read();
-      const mode = pools?.billingMode && pools.billingMode !== 'unknown' ? pools.billingMode :
-        readUserStatus();
-      const paygo = !pools?.stale && quotaAvailability(pools?.groups, mode) === 'paygo';
-      const cli = !pools?.groups.length && !paygo && cliSample && Date.now() - cliSample.at < 120_000 ? cliSample : null;
+      const needConv = hasSidebarConversationConsumer(prefs);
+      const needQuota = hasSidebarQuotaConsumer(prefs);
+      const local = needConv && path && cache.read(path, prefs.showTurnMetrics);
+      const remote = needConv && !local && !path && dir === composerRoots.directory && cloud.read(id, prefs.showTurnMetrics);
+      const data = local || remote || null;
+      const estimate = needConv ? footer?.contextEstimate(id) : null;
+      const pools = needQuota ? poolCache.read() : null;
+      const mode = needQuota ? (pools?.billingMode && pools.billingMode !== 'unknown' ? pools.billingMode : readUserStatus()) : 'unknown';
+      const paygo = needQuota && !pools?.stale && quotaAvailability(pools?.groups, mode) === 'paygo';
+      const cli = needQuota && !pools?.groups.length && !paygo && cliSample && Date.now() - cliSample.at < 120_000 ? cliSample : null;
       return { ...data, conversationId: id, prefs, quotaGroups: pools?.groups.length ? pools.groups : cli?.groups ?? [],
         quotaStaleAt: !cli && pools?.stale ? pools.at : null, quotaPaused: !cli && pools?.paused === true, cloudPaygo: paygo,
         ideInfo: { paygo, cliAt: cli?.at, unavailable: cli?.unavailable,
-          canReadCli: !paygo && !pools?.groups.length, cloud: !!remote,
-          diagnostic: remote && ['uninitialized','waiting-for-data'].includes(diag.state) ? 'cloud' : diag.state, root: roots.root,
+          canReadCli: needQuota && !paygo && !pools?.groups.length, cloud: !!remote,
+          diagnostic: !needConv ? '' : remote && ['uninitialized','waiting-for-data'].includes(diag.state) ? 'cloud' : diag.state, root: roots.root,
           windows: process.platform === 'win32' },
         ...(estimate && !(data?.contextRequestIndex > estimate.generatorMetadataIndex) && { contextEstimate: estimate }),
-        health: path ? cache.health(path) : null, deckCdp: footer?.status() ?? 'off',
+        health: needConv && path ? cache.health(path) : null, deckCdp: footer?.status() ?? 'off',
         availableModels: footer?.models(id) ?? [] };
     },
     '/api/usage': async () => {
       selectChat();
       const prefs = store.read();
-      if (!prefs.showUsageActivity && !prefs.showModelUsage) return { enabled: false };
+      if (!hasSidebarUsageConsumer(prefs)) return { enabled: false };
       return dir ? { enabled: true, ...await historyFor(dir).read({ activeId: id }) } : { enabled: true, days: [], unread: 1 };
     },
     '/api/ide/cli-quota': refreshCliQuota,

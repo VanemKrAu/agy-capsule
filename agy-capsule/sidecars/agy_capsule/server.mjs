@@ -19,7 +19,7 @@ import { createDesktopPet, isConversationId, isProjectId } from './desktop_pet.m
 import { createCdpNoticeManager } from './cdp_notice.mjs';
 import { createCloudTelemetryStore } from './cloud_telemetry.mjs';
 import { createUsageHistory } from './usage_history.mjs';
-import { createUsageLifecycle, hasSidebarUsageConsumer, hasLaunchUsageConsumer, hasDeckUsageConsumers } from './usage_lifecycle.mjs';
+import { createUsageLifecycle, hasActiveQuotaConsumer, hasBackgroundQuotaConsumer, hasDeckConversationConsumer, hasDeckUsageConsumers, hasLaunchUsageConsumer, hasSidebarConversationConsumer, hasSidebarQuotaConsumer, hasSidebarUsageConsumer } from './usage_lifecycle.mjs';
 import { buildLaunchView, createWallpaperStore, launchSignature } from './launch_panel.mjs';
 import { BG_WALLPAPER_MAX_BYTES, bgWallpaperSignature, buildBgWallpaperView, createBgWallpaperStore } from './bg_wallpaper.mjs';
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
@@ -193,6 +193,7 @@ let lastQuotaSuccessAt = 0;
 let quotaManaged = false;
 let deckPageActive = false;
 let sidebarLastSeenAt = 0;
+let sidebarIdleTimer = null;
 const SIDEBAR_ACTIVE_TTL_MS = 3500;
 const convTurnState = new Map();
 
@@ -247,10 +248,27 @@ const quotaScheduler = createQuotaScheduler({
   initialActive: false,
 });
 
+function isSidebarActive() {
+  return sidebarLastSeenAt > 0 && Date.now() - sidebarLastSeenAt < SIDEBAR_ACTIVE_TTL_MS;
+}
+
+function touchSidebarActivity() {
+  sidebarLastSeenAt = Date.now();
+  if (sidebarIdleTimer) clearTimeout(sidebarIdleTimer);
+  sidebarIdleTimer = setTimeout(() => {
+    sidebarIdleTimer = null;
+    syncQuotaActivity();
+  }, SIDEBAR_ACTIVE_TTL_MS + 100);
+  sidebarIdleTimer.unref?.();
+}
+
 function syncQuotaActivity() {
   if (!quotaManaged) return;
-  const sidebarActive = sidebarLastSeenAt > 0 && Date.now() - sidebarLastSeenAt < SIDEBAR_ACTIVE_TTL_MS;
-  quotaScheduler.setActive(deckPageActive || sidebarActive);
+  const prefs = settingsStore.read();
+  quotaScheduler.setActive(hasActiveQuotaConsumer(prefs, {
+    deckPageActive,
+    sidebarActive: isSidebarActive(),
+  }));
 }
 
 function observeConversationCompletion(convId, snapshot) {
@@ -321,7 +339,7 @@ function resolveConversationDb(id, allowLatest) {
   return latest;
 }
 
-async function makeEmptyContextResult(health = null) {
+async function makeEmptyContextResult(health = null, { includeQuota = true, prefs = settingsStore.read() } = {}) {
   return {
     health,
     uiVersion: PANEL_VERSION,
@@ -330,7 +348,7 @@ async function makeEmptyContextResult(health = null) {
     turnMetrics: null,
     requestError: classifyRequestError(),
     generation: summarizeGeneration(),
-    prefs: settingsStore.read(),
+    prefs,
     cachedIn: 0,
     uncachedIn: 0,
     contextTokens: 0,
@@ -340,7 +358,7 @@ async function makeEmptyContextResult(health = null) {
     totalOutputTokens: 0,
     totalThinkingTokens: 0,
     contextHistory: { compactions: 0, confirmedCompactions: 0, inferredCompactions: 0, pendingCheckpoints: 0, peakTokens: 0, points: [], cycles: [] },
-    ...await fetchQuota(),
+    ...(includeQuota ? await fetchQuota() : NO_QUOTA),
   };
 }
 
@@ -375,11 +393,23 @@ async function inspectConversation(convId, exact = false, subagentOnly = false, 
   return readSelectedConversation(targetId, !subagentOnly && exact !== 'pane' && lastDeckConvId === null, subagentOnly, estimate);
 }
 
-async function readSelectedConversation(convId, allowLatest, subagentOnly = false, estimate = null) {
+async function readSelectedConversation(convId, allowLatest, subagentOnly = false, estimate = null, surface = 'deck') {
   touchActiveConversation(convId);
+  const prefs = settingsStore.read();
+  const side = subagentOnly === 'side';
+  const needConv = surface === 'sidebar'
+    ? (hasSidebarConversationConsumer(prefs) || (petSupported && prefs.showDesktopPet === true))
+    : hasDeckConversationConsumer(prefs);
+  const needQuota = surface === 'sidebar'
+    ? hasSidebarQuotaConsumer(prefs)
+    : ((!subagentOnly || side) && prefs.showQuotaCapsule !== false);
+  if (!needConv) {
+    if (subagentOnly && !side) return null;
+    if (side && !needQuota) return null;
+    return makeEmptyContextResult(null, { includeQuota: needQuota, prefs });
+  }
   const dbPath = resolveConversationDb(convId, allowLatest);
   if (subagentOnly && !dbPath) return null;
-  const prefs = settingsStore.read();
   if (!dbPath) {
     const cloudSnapshot = cloudTelemetryStore.read(convId, prefs.showTurnMetrics);
     if (cloudSnapshot) {
@@ -389,10 +419,10 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
         ...cloudSnapshot,
         ...(estimate && { contextEstimate: estimate }),
         prefs,
-        ...await fetchQuota(),
+        ...(needQuota ? await fetchQuota() : NO_QUOTA),
       };
     }
-    const empty = await makeEmptyContextResult(conversationDirs.some(dir => statSync(dir, { throwIfNoEntry: false })?.isDirectory()) ? null : { code: 'S3' });
+    const empty = await makeEmptyContextResult(conversationDirs.some(dir => statSync(dir, { throwIfNoEntry: false })?.isDirectory()) ? null : { code: 'S3' }, { includeQuota: needQuota, prefs });
     return estimate ? { ...empty, contextEstimate: estimate } : empty;
   }
   touchActiveConversation(basename(dbPath, '.db'));
@@ -403,12 +433,11 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
   // payload when their own setting is turned off.
   // 'side': a full conversation shown in a side chat tab. Render it through the
   // child-strip path, mounted inside the native footer (native model picker stays).
-  const side = subagentOnly === 'side';
   if (side && !snapshot) return null;
   if (subagentOnly && !side && !snapshot?.subagent) return null;
   const health = conversationCache.health(dbPath);
   if (!snapshot) {
-    const empty = await makeEmptyContextResult(health);
+    const empty = await makeEmptyContextResult(health, { includeQuota: needQuota, prefs });
     return estimate ? { ...empty, contextEstimate: estimate } : empty;
   }
   // Prefer a newer measured request if SQLite has already caught up, even
@@ -422,7 +451,7 @@ async function readSelectedConversation(convId, allowLatest, subagentOnly = fals
     ...(showEstimate && { contextEstimate: estimate }),
     ...(side && { subagent: { model: '', side: true } }),
     prefs,
-    ...(subagentOnly && !side ? NO_QUOTA : await fetchQuota()),
+    ...(needQuota ? await fetchQuota() : NO_QUOTA),
   };
 }
 
@@ -793,7 +822,7 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   app.api('/api/context', () => ({ status: 405, headers: { Allow: 'POST' }, contentType: 'application/json',
     body: JSON.stringify({ uiVersion: PANEL_VERSION }) }), 'GET');
   app.api('/api/context', async (data) => {
-    sidebarLastSeenAt = Date.now();
+    touchSidebarActivity();
     syncQuotaActivity();
     const deckCdp = deckInjector?.status?.() ?? 'unknown';
     // Full View changes the sidecar's conversation; opening a child tab
@@ -801,7 +830,7 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
     const conversationId = data?.conversationId ?? app.config?.conversationId ?? '';
     if (desktopPet) rememberPetPanelContext(conversationId, data?.projectId || app.config?.projectId);
     return {
-      ...await readSelectedConversation(conversationId, false, false, deckInjector?.contextEstimate(conversationId)),
+      ...await readSelectedConversation(conversationId, false, false, deckInjector?.contextEstimate(conversationId), 'sidebar'),
       deckCdp,
       deckCdpInfo: cdpNotice.info(deckCdp),
       availableModels: deckInjector?.models?.(conversationId) ?? [],
@@ -820,7 +849,9 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
       quotaExporter.publish(cachedQuota.quotaGroups, lastQuotaSuccessAt);
     }
     usageLifecycle.sync(prefs);
+    syncQuotaActivity();
     desktopPet?.sync();
+    void deckInjector?.tick?.();
     return prefs;
   }, 'POST');
   app.api('/api/launch-wallpaper', (data) => saveLaunchWallpaper(data), 'POST');
@@ -853,7 +884,11 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
   quotaManaged = true;
   const injector = deckInjector = startDeckInjector(inspectConversation, {
     productRoots: conversationDirs.map(dir => dirname(dir)),
-    needsCloudTelemetry: convId => !resolveConversationDb(convId, false),
+    needsCloudTelemetry: convId => {
+      const prefs = settingsStore.read();
+      const needed = hasDeckConversationConsumer(prefs) || (isSidebarActive() && hasSidebarConversationConsumer(prefs));
+      return needed && !resolveConversationDb(convId, false);
+    },
     onCloudTelemetry: rememberCloudTelemetry,
     onStatus: state => cdpNotice.observe(state),
     onActivityState: active => { deckPageActive = active === true; syncQuotaActivity(); },
@@ -883,6 +918,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     }
     if (startupPrefs.launchShowQuota !== false) quotaScheduler.setActive(true);
   }
+  if (hasBackgroundQuotaConsumer(startupPrefs)) quotaScheduler.setActive(true);
   if (startupPrefs.bgWallpaperEnabled === true && startupPrefs.bgWallpaper && startupPrefs.bgWallpaper !== 'none') {
     bgWallpaperStore.read(startupPrefs.bgWallpaper);
   }
@@ -919,6 +955,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     stopping = true;
     stopLsWatchdog();
     stopWatching();
+    if (sidebarIdleTimer) { clearTimeout(sidebarIdleTimer); sidebarIdleTimer = null; }
     quotaScheduler.dispose();
     clearInterval(petTimer);
     desktopPet?.stop();

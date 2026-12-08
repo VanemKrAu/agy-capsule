@@ -1674,8 +1674,10 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     footerLeft.appendChild(host);
   }
   const labels = presentation.apply(root, d.prefs);
-  const contextPill = root.querySelector('[data-el="grpCtx"] .dk-pill');
-  const showPillCacheHit = (!childAnchor || !!sideFooter) && d.prefs?.showCacheHitInFooter === true
+  const showSessionCapsule = d.prefs?.showSessionCapsule !== false;
+  const grpCtx = root.querySelector('[data-el="grpCtx"]');
+  const contextPill = grpCtx.querySelector('.dk-pill');
+  const showPillCacheHit = showSessionCapsule && (!childAnchor || !!sideFooter) && d.prefs?.showCacheHitInFooter === true
     && !d.contextEstimated && d.cache.contextTokens > 0 && Number.isFinite(d.cache.cachedIn);
   contextPill.querySelector('[data-el="pillCacheHit"]').hidden = !showPillCacheHit;
   const pillSpeed = root.querySelector('[data-el="pillSpeed"]');
@@ -1684,10 +1686,10 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   const motionEnabled = d.prefs?.speedAnimation === true;
   const cancelBtnVisible = !!(sideFooter || (!childAnchor && footerLeft))?.parentElement?.querySelector('[data-testid="input-cancel-button"]');
   const running = !!d.turnSpeed?.hasActiveStep || cancelBtnVisible;
-  const showPillSpeed = d.requestTimingAvailable !== false && d.prefs?.showSpeed !== false
+  const showPillSpeed = showSessionCapsule && d.requestTimingAvailable !== false && d.prefs?.showSpeed !== false
     && (childAnchor && !sideFooter ? hasSpeed || (running && motionEnabled) : !!d.turnSpeed || running);
   pillSpeed.hidden = !showPillSpeed;
-  const childTurnOnly = !!(childAnchor && !d.hasContext && d.turnMetrics && d.prefs?.showTurnMetrics !== false);
+  const childTurnOnly = !!(childAnchor && showSessionCapsule && !d.hasContext && d.turnMetrics && d.prefs?.showTurnMetrics !== false);
   let childContext;
   if (childAnchor) {
     root.style.maxWidth = sideFooter ? '' : 'calc(100% - 12px)';
@@ -1697,7 +1699,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     if (model.textContent !== modelName) model.textContent = modelName;
     model.title = labels.childRequestModel + ': ' + modelName;
     childContext = contextPill.parentElement;
-    childContext.hidden = !d.hasContext && !childTurnOnly;
+    childContext.hidden = !showSessionCapsule || (!d.hasContext && !childTurnOnly);
     root.toggleAttribute('data-child-turn-only', childTurnOnly);
     // Speed alone needs no context button or empty popover.
     const speedParent = childContext.hidden ? root : contextPill;
@@ -1706,6 +1708,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       else contextPill.appendChild(pillSpeed);
     }
   } else {
+    grpCtx.hidden = !showSessionCapsule;
     effortEffects().applySidecarPrefs(d.prefs, window);
     syncModelPicker(root, footerLeft, d.prefs, labels, findFooterLeft,
       presentation.dictionaries[d.prefs?.settingsLanguage] || labels);
@@ -1714,7 +1717,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   presentation.renderContextTooltips(root, d.contextData, labels);
   const now = Date.now();
   const alerts = presentation.renderAlerts(root, { ...d.contextData, requestError: d.requestError, turnQueue: d.turnQueue }, d.prefs, labels, now, cancelBtnVisible || !!d.turnQueue?.hasPendingPlanner);
-  root.querySelector('[data-el="grpQuota"]').hidden = (!!childAnchor && !sideFooter) || d.cloudPaygo || d.hideQuota;
+  const showQuotaCapsule = d.prefs?.showQuotaCapsule !== false;
+  root.querySelector('[data-el="grpQuota"]').hidden = !showQuotaCapsule || (!!childAnchor && !sideFooter) || d.cloudPaygo || d.hideQuota;
   const grpUsage = root.querySelector('[data-el="grpUsage"]');
   const showUsageCapsule = !(!!childAnchor && !sideFooter) && d.prefs?.showUsageCapsule === true;
   if (grpUsage) {
@@ -1895,6 +1899,11 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       };
       root._renderUpdateCopy();
     }
+  }
+  if (!childAnchor) {
+    const anyVisible = Array.from(root.children).some(el => el.tagName !== 'STYLE' && !el.hidden);
+    host.hidden = !anyVisible;
+    host.style.display = host.hidden ? 'none' : 'contents';
   }
   if (root._pinnedGroup?.hidden || root._pinnedGroup?.querySelector('.dk-pop')?.hidden) root._closePinned();
   root._refreshCacheTooltip = () => {

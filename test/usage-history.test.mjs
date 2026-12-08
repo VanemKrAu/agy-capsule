@@ -569,7 +569,7 @@ const snapshot = (prefs = {}) => ({
   contextTokens: 128000, maxContextTokens: 256000, cachedIn: 100000,
   turn0Tokens: 20000, totalOutputTokens: 24000, totalThinkingTokens: 12000,
   lastStepEpochMs: noon(11, 19),
-  prefs: { ...DEFAULT_SETTINGS, ...prefs },
+  prefs: { ...DEFAULT_SETTINGS, ...(prefs.showUsageSidebar === undefined && (prefs.showUsageActivity === true || prefs.showModelUsage === true) ? { showUsageSidebar: true } : {}), ...prefs },
   quotaGroups: [{ displayName: 'Gemini Models', buckets: [{ window: '5h', remainingFraction: .58 }] }],
 });
 
@@ -651,6 +651,7 @@ test('the sidebar leaves the history alone while it is off and reads it about on
   assert.equal(usageCalls().length, 0);
   assert.equal(root.hidden, true);
 
+  data.prefs.showUsageSidebar = true;
   data.prefs.showUsageActivity = true;
   await poll();
   assert.equal(root.hidden, false);
@@ -841,6 +842,7 @@ test('the model block shares the one history request and changes period and page
 
   // Turning Token activity on shows the unread notice once (in activity) rather than duplicating it;
   // turning Token activity back off restores the unread notice inside Usage by model.
+  data.prefs.showUsageSidebar = true;
   data.prefs.showUsageActivity = true;
   await poll();
   assert.match(activity.innerHTML, /1 conversation file\(s\) could not be read/);
@@ -850,18 +852,17 @@ test('the model block shares the one history request and changes period and page
   assert.match(models.innerHTML, /1 conversation file\(s\) could not be read/);
 });
 
-test('usage capsule section sits above alert with showUsageCapsule toggle and scope tooltips', () => {
+test('usage section sits above alert with header surface toggles and scope tooltips', () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
   const quota = settingsHtml.indexOf('data-settings-scope="quota"');
   const scope = settingsHtml.indexOf('data-settings-scope="usage"');
-  const capsule = settingsHtml.indexOf('data-setting-card="showUsageCapsule" data-checked="false"');
-  const capsuleHelp = settingsHtml.indexOf('id="help-usage-capsule"');
+  const capsule = settingsHtml.indexOf('data-surface-toggle="showUsageCapsule"');
+  const sidebar = settingsHtml.indexOf('data-surface-toggle="showUsageSidebar"');
   const help = settingsHtml.indexOf('id="help-usage-scope"');
   const activity = settingsHtml.indexOf('data-setting-card="showUsageActivity" data-checked="false"');
   const models = settingsHtml.indexOf('data-setting-card="showModelUsage" data-checked="false"');
   const alertScope = settingsHtml.indexOf('data-settings-scope="alert"');
-  assert.ok(quota > 0 && quota < scope && scope < capsule && capsule < capsuleHelp && capsuleHelp < activity && activity < help && help < models && models < alertScope);
-  assert.match(settingsHtml, /data-setting-card="showUsageCapsule"[\s\S]*?aria-describedby="help-usage-capsule"/);
+  assert.ok(quota > 0 && quota < scope && scope < capsule && capsule < sidebar && sidebar < activity && activity < help && help < models && models < alertScope);
   assert.match(settingsHtml, /data-setting-card="showUsageActivity"[\s\S]*?aria-describedby="help-usage-scope"/);
   assert.match(UI_HTML, /\.usage-total > b \{ overflow: hidden; text-overflow: ellipsis;/);
   assert.match(UI_HTML, /<section class="stats-usage" id="usage-root" hidden>\s*<div class="usage-block" id="usage-activity" hidden><\/div>\s*<div class="usage-block" id="usage-models" hidden><\/div>/);
@@ -1111,13 +1112,14 @@ test('usage calendar picker renders day grid for day view, 12-month grid for wee
   assert.equal(calendar.hidden, true);
 });
 
-test('showUsageCapsule defaults off, renames section to Usage capsule, and places grpUsage between grpQuota and grpError', async () => {
+test('showUsageCapsule defaults off, uses concise section names, and places grpUsage between grpQuota and grpError', async () => {
   assert.equal(DEFAULT_SETTINGS.showUsageCapsule, false);
   const p = createPresentation();
-  assert.equal(p.dictionaries['zh-CN'].usageSection, '用量胶囊');
-  assert.equal(p.dictionaries['zh-TW'].usageSection, '用量膠囊');
-  assert.equal(p.dictionaries.en.usageSection, 'Usage capsule');
-  assert.equal(p.dictionaries['zh-CN'].showUsageCapsule, '显示该胶囊');
+  assert.equal(p.dictionaries['zh-CN'].usageSection, '用量');
+  assert.equal(p.dictionaries['zh-TW'].usageSection, '用量');
+  assert.equal(p.dictionaries.en.usageSection, 'Usage');
+  assert.equal(p.dictionaries['zh-CN'].surfaceCapsule, '胶囊');
+  assert.equal(p.dictionaries['zh-CN'].surfaceSidebar, '侧栏');
   assert.match(p.dictionaries['zh-CN'].showUsageCapsuleTip, /侧栏/);
 
   const { buildRuntimeBundle, toView } = await import('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs');

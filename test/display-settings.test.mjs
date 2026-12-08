@@ -234,7 +234,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
     if (key === 'codexTheme') continue; // Codex's Orchestrator follow style is only configurable from the right-click menu.
     if (key === 'dismissCdpNotice') continue; // Toggled directly via the dismiss button on the F1 CDP notice banner.
     if (key === 'collapsedSettingsSections') continue; // Toggled directly by clicking section headers in Settings.
-    assert.ok(['data-setting-card', 'data-pick-setting', 'data-toggle-setting', 'data-order-setting', 'data-input-setting'].some(attr => UI_HTML.includes(`${attr}="${key}"`)), `missing setting item for ${key}`);
+    assert.ok(['data-setting-card', 'data-pick-setting', 'data-toggle-setting', 'data-order-setting', 'data-input-setting', 'data-surface-toggle'].some(attr => UI_HTML.includes(`${attr}="${key}"`)), `missing setting item for ${key}`);
   }
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
   assert.ok(
@@ -250,7 +250,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
     settingsHtml.indexOf('data-settings-scope="quota"') < settingsHtml.indexOf('data-setting-card="quotaIndicator"') &&
     settingsHtml.indexOf('data-setting-card="hideUnavailableQuota"') < settingsHtml.indexOf('data-setting-card="highlightActiveModel"') &&
     settingsHtml.indexOf('data-settings-scope="quota"') < settingsHtml.indexOf('data-settings-scope="usage"') &&
-    settingsHtml.indexOf('data-settings-scope="usage"') < settingsHtml.indexOf('data-setting-card="showUsageCapsule"') &&
+    settingsHtml.indexOf('data-settings-scope="usage"') < settingsHtml.indexOf('data-surface-toggle="showUsageCapsule"') &&
     settingsHtml.indexOf('data-settings-scope="usage"') < settingsHtml.indexOf('data-settings-scope="alert"') &&
     settingsHtml.indexOf('data-settings-scope="alert"') < settingsHtml.indexOf('data-setting-card="showRequestErrors"') &&
     settingsHtml.indexOf('data-settings-scope="chat"') < settingsHtml.indexOf('data-setting-card="customBubbleColorEnabled"'),
@@ -260,7 +260,7 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   assert.ok(UI_HTML.includes('id="help-language-scope"') && UI_HTML.includes('id="help-notify-cdp-restart"') && UI_HTML.includes('id="help-speed-pair"') && UI_HTML.includes('id="help-request-metrics"') && UI_HTML.includes('id="help-turn-metrics"') && UI_HTML.includes('id="help-usage-scope"'));
   assert.ok(!UI_HTML.includes('class="settings-note"'));
   assert.match(settingsHtml, /data-setting-card="language"[\s\S]*?class="setting-help-dot"[\s\S]*?id="help-language-scope"[^>]*data-i18n="languageScopeNote"/);
-  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 18 : 17, 'includes the quota export, usage capsule, usage tooltip delay, native model capsule, bubble color, timeline, launch panel, bg wallpaper and input pet help dots');
+  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 17 : 16, 'includes the quota export, usage tooltip delay, native model capsule, bubble color, timeline, launch panel, bg wallpaper and input pet help dots');
   assert.ok(UI_HTML.includes('data-preview-group="turn"') && !UI_HTML.includes('data-preview-group="request"'));
   assert.equal(ui.dictionaries.en.showRequestMetrics, 'Last request');
   assert.equal(ui.dictionaries.en.turnMetrics, 'Last turn');
@@ -461,7 +461,7 @@ test('failure panel shares matched height and quota-style placement; countdown s
 test('help dots, disabled option controls, turn preview short labels, and convId validation stay consistent', async () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
   const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
-  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 18 : 17);
+  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 17 : 16);
   assert.doesNotMatch(settingsHtml, /<button[^>]*setting-help-dot/);
   assert.doesNotMatch(UI_HTML, /\.setting-help-dot\s*\{[^}]*margin-left:\s*auto/);
   assert.match(UI_HTML, /\.metric-setting > \.setting-head \{ justify-content: flex-start; \}/);

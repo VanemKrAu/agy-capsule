@@ -1,7 +1,7 @@
 // All three history consumers share one cache. The per-conversation usage counter
 // is independent and does not require historical data.
 export function hasSidebarUsageConsumer(prefs) {
-  return prefs.showUsageActivity === true || prefs.showModelUsage === true;
+  return prefs.showUsageSidebar !== false && (prefs.showUsageActivity === true || prefs.showModelUsage === true);
 }
 
 export function hasLaunchUsageConsumer(prefs) {
@@ -17,6 +17,44 @@ export function hasDeckUsageConsumers(prefs) {
 
 export function hasUsageConsumers(prefs) {
   return hasSidebarUsageConsumer(prefs) || hasDeckUsageConsumers(prefs);
+}
+
+export function hasAlertItemsEnabled(prefs) {
+  return prefs.showRequestErrors !== false || prefs.showQueueWarnings !== false;
+}
+
+export function hasDeckAlertConsumer(prefs) {
+  return prefs.showAlertCapsule !== false && hasAlertItemsEnabled(prefs);
+}
+
+export function hasSidebarAlertConsumer(prefs) {
+  return prefs.showAlertSidebar !== false && hasAlertItemsEnabled(prefs);
+}
+
+export function hasDeckQuotaConsumer(prefs) {
+  return prefs.showQuotaCapsule !== false || (prefs.launchPanel === true && prefs.launchShowQuota !== false);
+}
+
+export function hasSidebarQuotaConsumer(prefs) {
+  return prefs.showQuotaSidebar !== false;
+}
+
+export function hasBackgroundQuotaConsumer(prefs) {
+  return prefs.exportQuotaJson === true;
+}
+
+export function hasActiveQuotaConsumer(prefs, { deckPageActive = false, sidebarActive = false } = {}) {
+  return hasBackgroundQuotaConsumer(prefs)
+    || (sidebarActive && hasSidebarQuotaConsumer(prefs))
+    || (deckPageActive && hasDeckQuotaConsumer(prefs));
+}
+
+export function hasDeckConversationConsumer(prefs) {
+  return prefs.showSessionCapsule !== false || hasDeckAlertConsumer(prefs) || prefs.inputPet === true;
+}
+
+export function hasSidebarConversationConsumer(prefs) {
+  return prefs.showSessionSidebar !== false || hasSidebarAlertConsumer(prefs);
 }
 
 export function createUsageLifecycle({ history, now = Date.now, onFirstScan = () => {} }) {
