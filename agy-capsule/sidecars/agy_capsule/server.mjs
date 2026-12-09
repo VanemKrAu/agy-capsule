@@ -85,20 +85,22 @@ function triggerAutoVersionCheck() {
 function readUpdateState() {
   const prefs = settingsStore.read();
   const notifyUpdates = prefs.notifyUpdates === true;
-  if (notifyUpdates) triggerAutoVersionCheck();
+  const showUpdateCapsule = notifyUpdates && prefs.showUpdateCapsule !== false;
+  if (notifyUpdates && showUpdateCapsule) triggerAutoVersionCheck();
   else if (!updateFlow.update?.manual && !isUpdateInstalling()) updateFlow.update = null;
   const update = updateFlow.update;
   const showUpdate = Boolean(
-    update && (isUpdateInstalling() || update.manual || notifyUpdates)
+    showUpdateCapsule && update && (isUpdateInstalling() || update.manual || notifyUpdates)
     && update.latestVersion !== updateFlow.dismissedVersion
   );
   const state = {
     notifyUpdates,
+    showUpdateCapsule,
     currentVersion: CURRENT_VERSION,
     releasesUrl: RELEASES_URL,
     diagnosticSystem,
-    checking: updateFlow.manualBusy,
-    checkResult: updateFlow.manualResult,
+    checking: showUpdateCapsule ? updateFlow.manualBusy : false,
+    checkResult: showUpdateCapsule ? updateFlow.manualResult : null,
     update: showUpdate ? update : null,
     install: showUpdate ? updateFlow.installResult : null,
   };

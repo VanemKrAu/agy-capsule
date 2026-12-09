@@ -72,7 +72,9 @@ export const AGENT_ENTRY_CSS = `
 .dk-ae-list {
   position: absolute; z-index: 4; left: 4px; right: 4px; top: 0;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  background: var(--card, rgb(19, 19, 23));
+  background: var(--agy-panel-bg-menu, var(--card, rgb(19, 19, 23)));
+  backdrop-filter: var(--agy-panel-blur, none);
+  -webkit-backdrop-filter: var(--agy-panel-blur, none);
   opacity: 0; visibility: hidden; transform: translateY(-3px);
   transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s;
 }

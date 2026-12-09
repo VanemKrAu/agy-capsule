@@ -168,9 +168,9 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 在对话顶部 **… → Extensions → agy-capsule** 打开侧栏，顶部可切换「统计」「设置」和「模型」。
 
-设置页顶部显示已安装版本、默认开启的**「更新提醒」**和**「检查更新」**按钮。关闭提醒后不再后台检查，但仍可手动检查。发现新版本时，卡片会显示「当前版本 → 新版本」；点**「更新」**即可下载、校验并自动重载，保留设置，无需重启 Antigravity。也可以点「版本说明」查看 GitHub 发布页，或点 × 收起。更新失败时，卡片会显示原因，并提供重试、手动更新和复制诊断信息。也可以点「复制 AI 提示词」，把更新步骤和诊断信息一起发给 AI。
+设置页顶部显示已安装版本、默认开启的**「更新提醒」**与**「更新胶囊」**开关，以及**「检查更新」**按钮。关闭更新提醒后不再后台检查，更新胶囊也会隐藏，但仍可手动检查。发现新版本时，卡片会显示「当前版本 → 新版本」；点**「更新」**即可下载、校验并自动重载，保留设置，无需重启 Antigravity。也可以点「版本说明」查看 GitHub 发布页，或点 × 收起。更新失败时，卡片会显示原因，并提供重试、手动更新和复制诊断信息。也可以点「复制 AI 提示词」，把更新步骤和诊断信息一起发给 AI。
 
-发现新版本时，输入框底栏还会显示更新胶囊，可查看本地化版本摘要。仅使用侧栏的用户可以通过 F1 提示卡片上的 × 永久隐藏该提示，不影响其他异常提示。设置各分组可折叠。
+发现新版本时，输入框底栏还会显示更新胶囊，可查看本地化版本摘要。可单独关闭「更新胶囊」，保留自动检查和侧栏提醒；关闭再开启「更新提醒」时，会恢复原来的胶囊选择。仅使用侧栏的用户可以通过 F1 提示卡片上的 × 永久隐藏该提示，不影响其他异常提示。设置各分组可折叠。
 
 设置保存在 <code>~/.gemini/config/agy-capsule/settings.json</code>（Windows 为 <code>%USERPROFILE%\.gemini\config\agy-capsule\settings.json</code>），更新和卸载插件都不会覆盖；旧版本留下的文件缺少新选项时自动使用默认值。
 
@@ -295,6 +295,8 @@ node --test "test/*.test.mjs"
 7. **感谢 @xswt442-cmd ([PR #35](https://github.com/Lumidarin/agy-capsule/pull/35))**：用量统计主题浮层及悬停延迟选项。
 8. **感谢 @NoFires ([Issue #30](https://github.com/Lumidarin/agy-capsule/issues/30))**：侧栏后台轮询和历史用量内存占用反馈，推动性能优化。
 9. **感谢 @ffainy ([Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36))**：为第三方桌面 HUD 导出配额 JSON 的建议。
+10. **感谢 @kj1534 ([PR #42](https://github.com/Lumidarin/agy-capsule/pull/42))**：修复用户目录或插件父目录含目录链接时的一键更新问题。
+11. **感谢 @ebrong ([PR #43](https://github.com/Lumidarin/agy-capsule/pull/43))**：为更新胶囊增加独立开关。
 
 ### 第三方项目
 

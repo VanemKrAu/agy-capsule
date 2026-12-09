@@ -29,17 +29,35 @@ async function info(path) {
   catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 }
 
+async function resolveExisting(path) {
+  try { return await realpath(path); }
+  catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new UpdateError('notInstalled');
+    throw error;
+  }
+}
+
 async function installedRoot(sidecarDirectory, pluginsDirectory) {
   const root = resolve(sidecarDirectory, '../..');
-  if (relative(root, join(pluginsDirectory, 'agy-capsule')) || relative(sidecarDirectory, join(root, SIDECAR_PATH))) {
+  if (relative(sidecarDirectory, join(root, SIDECAR_PATH))) {
     throw new UpdateError('notInstalled');
   }
-  for (const path of [root, join(root, 'sidecars'), sidecarDirectory]) {
+  // Resolve symlinks on both paths so a symlinked home or plugins directory
+  // (e.g. a Windows profile symlink where ESM import.meta.url resolves to
+  // another drive) still matches, while symlinked plugin directories stay rejected.
+  const expectedRoot = join(await resolveExisting(pluginsDirectory), 'agy-capsule');
+  const canonical = await resolveExisting(root);
+  if (relative(canonical, expectedRoot)) {
+    throw new UpdateError('notInstalled');
+  }
+  for (const path of new Set([
+    root, join(root, 'sidecars'), sidecarDirectory,
+    expectedRoot, join(expectedRoot, 'sidecars'), join(expectedRoot, SIDECAR_PATH),
+  ])) {
     if (!(await info(path))?.isDirectory()) throw new UpdateError('notInstalled');
   }
   // Even a configured plugin directory cannot point back into a Git checkout
   // or use the sibling preferences directory as the install target.
-  const canonical = await realpath(root);
   const config = await realpath(join(homedir(), '.gemini', 'config')).catch(() => null);
   if (config && !relative(canonical, join(config, 'agy-capsule'))) throw new UpdateError('notInstalled');
   for (let path = canonical;; path = dirname(path)) {

@@ -459,12 +459,13 @@ const ORCHESTRATOR_CSS = `
 }
 .ces-set {
   border-radius: 12px;
-  background: var(--card, rgb(19, 19, 23));
+  background: var(--agy-panel-bg, var(--card, rgb(19, 19, 23)));
   color: var(--foreground, CanvasText);
   border: 1px solid color-mix(in srgb, var(--foreground, #fff) 9%, transparent);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground, #fff) 8%, transparent) inset,
     0 20px 44px -12px rgba(0, 0, 0, 0.24), 0 3px 10px -2px rgba(0, 0, 0, 0.16);
-  backdrop-filter: blur(22px);
+  backdrop-filter: var(--agy-panel-blur, blur(22px));
+  -webkit-backdrop-filter: var(--agy-panel-blur, blur(22px));
 }
 .ces-set-label {
   color: var(--muted-foreground, color-mix(in srgb, var(--foreground, CanvasText) 65%, transparent));

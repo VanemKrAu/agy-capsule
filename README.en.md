@@ -168,9 +168,9 @@ If you run into a compatibility issue, please [report it on GitHub](https://gith
 
 Open **… → Extensions → agy-capsule** from the conversation header, then use the Statistics, Settings, and Models tabs at the top.
 
-The **Settings** tab shows the installed version, an **Update alerts** switch (on by default), and a **Check updates** button. Turning alerts off stops background checks but leaves manual checks available. When a new release is available, the card shows the installed and new versions. Click **Update** to download, verify, and reload the plugin without restarting Antigravity or losing your settings. Click **Release notes** to open the GitHub release, or × to dismiss. If an update fails, the card shows why and offers **Retry**, **Manual update**, and **Copy diagnostics**. Use **Copy AI prompt** to send the update steps and diagnostics to an AI assistant.
+The **Settings** tab shows the installed version, **Update alerts** and **Update capsule** switches (both on by default), and a **Check updates** button. Turning alerts off stops background checks and hides the update capsule, but leaves manual checks available. When a new release is available, the card shows the installed and new versions. Click **Update** to download, verify, and reload the plugin without restarting Antigravity or losing your settings. Click **Release notes** to open the GitHub release, or × to dismiss. If an update fails, the card shows why and offers **Retry**, **Manual update**, and **Copy diagnostics**. Use **Copy AI prompt** to send the update steps and diagnostics to an AI assistant.
 
-When an update is available, the composer footer also shows an update capsule with a localized release summary. Sidebar-only users can permanently dismiss the F1 notice with its × button without hiding other error notices. Settings sections can be collapsed.
+When an update is available, the composer footer also shows an update capsule with a localized release summary. Turn off **Update capsule** to hide it while keeping automatic checks and sidebar alerts. Turning **Update alerts** off and back on restores your previous capsule choice. Sidebar-only users can permanently dismiss the F1 notice with its × button without hiding other error notices. Settings sections can be collapsed.
 
 Preferences live in <code>~/.gemini/config/agy-capsule/settings.json</code> (<code>%USERPROFILE%\.gemini\config\agy-capsule\settings.json</code> on Windows). Updates and uninstalls keep them; options missing from older files fall back to defaults.
 
@@ -286,6 +286,8 @@ Issues and pull requests are welcome. See the [contribution guide](./CONTRIBUTIN
 7. **Thanks to @xswt442-cmd ([PR #35](https://github.com/Lumidarin/agy-capsule/pull/35))**: Themed usage tooltips and hover delay.
 8. **Thanks to @NoFires ([Issue #30](https://github.com/Lumidarin/agy-capsule/issues/30))**: Reporting background sidebar polling and history memory usage, prompting performance improvements.
 9. **Thanks to @ffainy ([Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36))**: Suggesting quota JSON export for external desktop HUDs.
+10. **Thanks to @kj1534 ([PR #42](https://github.com/Lumidarin/agy-capsule/pull/42))**: Fixing one-click updates when the home or plugin parent directory contains a directory link.
+11. **Thanks to @ebrong ([PR #43](https://github.com/Lumidarin/agy-capsule/pull/43))**: Adding an independent update capsule switch.
 
 ### Third-party projects
 

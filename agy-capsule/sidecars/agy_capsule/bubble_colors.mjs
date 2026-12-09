@@ -55,10 +55,12 @@ export const BUBBLE_COLOR_CSS = `
   pointer-events: none;
   padding: 5px 11px;
   border-radius: 999px;
-  background: var(--card, #ffffff);
-  color: var(--secondary-foreground, var(--foreground, #374151));
+  background: var(--agy-panel-bg, var(--card, #ffffff));
+  color: var(--agy-panel-fg, var(--secondary-foreground, var(--foreground, #374151)));
   border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  backdrop-filter: var(--agy-panel-blur, none);
+  -webkit-backdrop-filter: var(--agy-panel-blur, none);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
@@ -72,11 +74,12 @@ export const BUBBLE_COLOR_CSS = `
   gap: 6px;
   padding: 6px 8px;
   border-radius: 10px;
-  background: var(--popover, var(--card, var(--vscode-editorWidget-background, rgba(28, 28, 32, 0.94))));
-  color: var(--popover-foreground, var(--foreground, var(--vscode-editorWidget-foreground, #e5e7eb)));
+  background: var(--agy-panel-bg, var(--popover, var(--card, var(--vscode-editorWidget-background, rgba(28, 28, 32, 0.94)))));
+  color: var(--agy-panel-fg, var(--popover-foreground, var(--foreground, var(--vscode-editorWidget-foreground, #e5e7eb))));
   border: 1px solid var(--border, color-mix(in srgb, currentColor 14%, transparent));
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--agy-panel-blur, blur(10px));
+  -webkit-backdrop-filter: var(--agy-panel-blur, blur(10px));
 }
 .agy-turn-swatch {
   width: 16px;

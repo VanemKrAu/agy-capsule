@@ -433,6 +433,7 @@ export function createBgWallpaperRuntime(css) {
     const host = document.querySelector('[data-agy-launch-panel]');
     if (!host || host.style.display === 'none') return null;
     const card = host.shadowRoot?.querySelector('.lp') || host;
+    if (card.classList?.contains('bare')) return null;
     const cr = card.getBoundingClientRect();
     if (cr.width < 80 || cr.height < 60) return null;
     let rad = 14;

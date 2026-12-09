@@ -85,11 +85,12 @@ export const TIMELINE_CSS = `
   max-width: 260px;
   padding: 7px 10px;
   border-radius: 9px;
-  background: var(--card, var(--vscode-editorWidget-background, rgba(24, 24, 28, 0.95)));
-  color: var(--foreground, var(--vscode-editorWidget-foreground, #e5e7eb));
+  background: var(--agy-panel-bg, var(--card, var(--vscode-editorWidget-background, rgba(24, 24, 28, 0.95))));
+  color: var(--agy-panel-fg, var(--foreground, var(--vscode-editorWidget-foreground, #e5e7eb)));
   border: 1px solid color-mix(in srgb, currentColor 13%, transparent);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-  backdrop-filter: blur(10px);
+  backdrop-filter: var(--agy-panel-blur, blur(10px));
+  -webkit-backdrop-filter: var(--agy-panel-blur, blur(10px));
   font-size: 12px;
   line-height: 1.35;
   opacity: 0;

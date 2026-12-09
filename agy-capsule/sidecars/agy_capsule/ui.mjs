@@ -30,6 +30,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       showDesktopPet: 'Windows desktop',
       desktopPetTip: 'Show a draggable desktop pet for chat activity and quick prompts.',
       notifyUpdates: 'Update alerts', notifyUpdatesHelp: 'Check GitHub automatically and show new releases in the sidebar. Turning this off stops background checks.',
+      versionCapsule: 'Update capsule', versionCapsuleHelp: 'Show update alerts in the chat input bar. Turning off Update alerts hides this capsule and remembers your choice. Other capsules are unaffected.',
       versionCheck: 'Check updates', versionChecking: 'Checking…', versionUpToDate: 'Up to date',
       versionAvailable: 'Update available', versionChanges: "What's new", versionRelease: 'Release notes', versionDismiss: 'Not now', versionClose: 'Dismiss notice',
       versionUpdate: 'Update', versionUpdating: 'Updating…', versionUpdated: 'Update complete. Reloading…',
@@ -154,7 +155,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       launchStyle: 'Style', launchStyleGlass: 'Floating glass', launchStyleDock: 'Frosted dock', launchStyleSplit: 'Clean split',
       launchHeaderStyle: 'Greeting style', launchHeaderPoster: 'Top-left poster', launchHeaderPosterBottom: 'Bottom-left poster', launchHeaderPosterTopRight: 'Top-right poster', launchHeaderPosterBottomRight: 'Bottom-right poster', launchHeaderPill: 'Bottom-left pill', launchHeaderPillBottomRight: 'Bottom-right pill', launchHeaderPillTopLeft: 'Top-left pill', launchHeaderPillTopRight: 'Top-right pill', launchHeaderInfoTop: 'Info header',
       launchImageEdge: 'Image edge', launchEdgeCrisp: 'Crisp hairline', launchEdgeFrame: 'Inset frame',
-      launchPanelWidth: 'Card width', launchWidthNarrow: 'Narrow', launchWidthWide: 'Wide', launchPanelHeight: 'Card height', launchHeightAuto: 'Short', launchHeightTall: 'Tall', launchInfoWidth: 'Info width', launchImageSmall: 'Small', launchImageLarge: 'Large', launchFocusY: 'Image focus', launchFocusTop: 'Top', launchFocusBottom: 'Bottom',
+      launchPanelWidth: 'Card width', launchWidthNarrow: 'Narrow', launchWidthWide: 'Wide', launchPanelHeight: 'Card height', launchHeightAuto: 'Short', launchHeightTall: 'Tall', launchInfoWidth: 'Info width', launchInfoTransparency: 'Info transparency', launchImageSmall: 'Small', launchImageLarge: 'Large', launchFocusY: 'Image focus', launchFocusTop: 'Top', launchFocusBottom: 'Bottom',
       launchCropTitle: 'Adjust wallpaper framing', launchCropHint: 'Drag to pan, scroll or slide to zoom', launchCropZoom: 'Zoom', launchCropReset: 'Reset', launchCropCancel: 'Cancel', launchCropSave: 'Apply',
       launchGreeting: 'Greeting', launchGreetingHint: 'Greeting: leave empty for "Good afternoon". Separate several with | to rotate daily. Use {period}, {weekday} or {date}.',
       launchShowQuota: 'Quota', launchShowUsage: 'Usage', launchShowHeatmap: 'Activity', launchShowModels: 'Model share',
@@ -169,7 +170,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       fontFamily: 'Font', themeColor: 'Theme color', fontSourceHan: 'Noto Sans SC / Source Han', fontGoogleSans: 'Google Sans', fontSystem: 'System', fontCustom: 'Custom', fontPresets: 'Presets', customFont: 'Custom font', customLatinFont: 'Latin / Numbers', customCjkFont: 'Chinese (CJK)', customLatinFontPlaceholder: 'Optional, e.g. Inter, Google Sans', customCjkFontPlaceholder: 'Default: Noto Sans SC / Source Han',
       otherFeaturesSection: 'Other features', customBubbleColor: 'Bubble color follows theme', customBubbleColorHint: 'Applies the global theme color to user bubbles and reply accents; hover a message dot to override individually.', bubbleColorNone: 'Theme', bubblePreviewUser: 'How do I fix this build error?', bubblePreviewAgent: 'Checking the stack trace and related files…',
       panelLayout: 'Panel height', naturalLayout: 'Natural', matchedLayout: 'Matched',
-      panelAnimation: 'Panel fade-in', animNone: 'None', animSlow: 'Slow', animFast: 'Fast', panelShadow: 'Panel shadow', shadowNone: 'None', shadowSubtle: 'Light', shadowRich: 'Deep', hoverModelMenu: 'Open model menu on hover',
+      panelAnimation: 'Panel fade-in', animNone: 'None', animSlow: 'Slow', animFast: 'Fast', panelShadow: 'Panel shadow', shadowNone: 'None', shadowSubtle: 'Light', shadowRich: 'Deep', panelTransparency: 'Panel transparency', panelBgColor: 'Panel background', panelBgLight: 'Day', panelBgDark: 'Night', panelBgReset: 'Reset to default', hoverModelMenu: 'Open model menu on hover',
       density: 'Panel spacing', compact: 'Compact', standard: 'Standard', spacious: 'Spacious',
       quotaIndicator: 'Quota indicator', cacheIndicator: 'Cache indicator', cacheIndicatorIcon: 'Icon', ring: 'Ring', bar: 'Bar',
       labelCase: 'Label casing', lowercase: 'Lowercase', titlecase: 'Title case',
@@ -205,6 +206,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       showDesktopPet: 'Windows 桌面',
       desktopPetTip: '在桌面显示可拖动的桌宠，用于查看会话状态或发起新对话。',
       notifyUpdates: '更新提醒', notifyUpdatesHelp: '自动查询 GitHub 并在侧栏提示新版本；关闭后不再后台检查。',
+      versionCapsule: '更新胶囊', versionCapsuleHelp: '在输入框底部显示更新提醒。关闭「更新提醒」时一起隐藏，重新开启后恢复原来的选择；不影响其他胶囊。',
       versionCheck: '检查更新', versionChecking: '检查中…', versionUpToDate: '已是最新版本',
       versionAvailable: '发现新版本', versionChanges: '更新内容', versionRelease: '版本说明', versionDismiss: '暂不更新', versionClose: '关闭提示',
       versionUpdate: '更新', versionUpdating: '更新中…', versionUpdated: '更新完成，正在重新加载…',
@@ -329,7 +331,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       launchStyle: '图文风格', launchStyleGlass: '悬浮毛玻璃', launchStyleDock: '半透融合', launchStyleSplit: '图文分割',
       launchHeaderStyle: '问候样式', launchHeaderPoster: '左上无框海报', launchHeaderPosterBottom: '左下无框海报', launchHeaderPosterTopRight: '右上无框海报', launchHeaderPosterBottomRight: '右下无框海报', launchHeaderPill: '左下短胶囊', launchHeaderPillBottomRight: '右下短胶囊', launchHeaderPillTopLeft: '左上短胶囊', launchHeaderPillTopRight: '右上短胶囊', launchHeaderInfoTop: '信息区顶栏',
       launchImageEdge: '边缘样式', launchEdgeCrisp: '锐利微线', launchEdgeFrame: '装裱画框',
-      launchPanelWidth: '卡片宽度', launchWidthNarrow: '窄', launchWidthWide: '宽', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchInfoWidth: '信息栏宽度', launchImageSmall: '小', launchImageLarge: '大', launchFocusY: '图片位置', launchFocusTop: '顶部', launchFocusBottom: '底部',
+      launchPanelWidth: '卡片宽度', launchWidthNarrow: '窄', launchWidthWide: '宽', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchInfoWidth: '信息栏宽度', launchInfoTransparency: '信息框透明度', launchImageSmall: '小', launchImageLarge: '大', launchFocusY: '图片位置', launchFocusTop: '顶部', launchFocusBottom: '底部',
       launchCropTitle: '调整壁纸构图', launchCropHint: '拖拽平移，滚轮或滑块缩放', launchCropZoom: '缩放', launchCropReset: '重置', launchCropCancel: '取消', launchCropSave: '确定',
       launchGreeting: '问候语', launchGreetingHint: '问候语：留空则显示「下午好」等。用 | 分隔多条，每天轮换；可用 {时段} {星期} {日期}。',
       launchShowQuota: '额度', launchShowUsage: '用量', launchShowHeatmap: '活跃度', launchShowModels: '模型占比',
@@ -344,7 +346,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       fontFamily: '字体', themeColor: '主题色', fontSourceHan: '思源黑体 / Noto', fontGoogleSans: 'Google Sans', fontSystem: '系统默认', fontCustom: '自定义', fontPresets: '预设', customFont: '自定义中英文字体', customLatinFont: '英文 / 数字', customCjkFont: '中文', customLatinFontPlaceholder: '留空跟随默认，如 Inter, Google Sans', customCjkFontPlaceholder: '留空默认 Noto Sans SC / 思源黑体',
       otherFeaturesSection: '其他功能', customBubbleColor: '气泡颜色跟随主题色', customBubbleColorHint: '开启后对话气泡与 AI 回复竖线自动使用全局主题色；悬停消息右下角圆点仍可单独调整某一条。', bubbleColorNone: '跟随主题', bubblePreviewUser: '帮我看看这个报错怎么修？', bubblePreviewAgent: '正在排查堆栈信息与相关代码…',
       panelLayout: '面板高度', naturalLayout: '自然高度', matchedLayout: '对齐高度',
-      panelAnimation: '面板渐显动画', animNone: '无', animSlow: '慢', animFast: '快', panelShadow: '面板阴影', shadowNone: '无', shadowSubtle: '轻', shadowRich: '深', hoverModelMenu: '悬停展开模型菜单',
+      panelAnimation: '面板渐显动画', animNone: '无', animSlow: '慢', animFast: '快', panelShadow: '面板阴影', shadowNone: '无', shadowSubtle: '轻', shadowRich: '深', panelTransparency: '面板透明度', panelBgColor: '面板底色', panelBgLight: '日间', panelBgDark: '夜间', panelBgReset: '恢复默认', hoverModelMenu: '悬停展开模型菜单',
       density: '面板间距', compact: '紧凑', standard: '标准', spacious: '舒展',
       quotaIndicator: '额度图形', cacheIndicator: '缓存图形', cacheIndicatorIcon: '图标', ring: '圆环', bar: '进度条',
       labelCase: '面板大小写', lowercase: '全小写', titlecase: '首字母大写',
@@ -380,6 +382,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       showDesktopPet: 'Windows 桌面',
       desktopPetTip: '在桌面顯示可拖曳的桌寵，用於查看會話狀態或開啟新對話。',
       notifyUpdates: '更新提醒', notifyUpdatesHelp: '自動查詢 GitHub 並在側欄提示新版本；關閉後不再於背景檢查。',
+      versionCapsule: '更新膠囊', versionCapsuleHelp: '在輸入框底部顯示更新提醒。關閉「更新提醒」時一起隱藏，重新開啟後恢復原來的選擇；不影響其他膠囊。',
       versionCheck: '檢查更新', versionChecking: '檢查中…', versionUpToDate: '已是最新版本',
       versionAvailable: '發現新版本', versionChanges: '更新內容', versionRelease: '版本說明', versionDismiss: '暫不更新', versionClose: '關閉提示',
       versionUpdate: '更新', versionUpdating: '更新中…', versionUpdated: '更新完成，正在重新載入…',
@@ -504,7 +507,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       launchStyle: '圖文風格', launchStyleGlass: '懸浮毛玻璃', launchStyleDock: '半透融合', launchStyleSplit: '圖文分割',
       launchHeaderStyle: '問候樣式', launchHeaderPoster: '左上無框海報', launchHeaderPosterBottom: '左下無框海報', launchHeaderPosterTopRight: '右上無框海報', launchHeaderPosterBottomRight: '右下無框海報', launchHeaderPill: '左下短膠囊', launchHeaderPillBottomRight: '右下短膠囊', launchHeaderPillTopLeft: '左上短膠囊', launchHeaderPillTopRight: '右上短膠囊', launchHeaderInfoTop: '資訊區頂欄',
       launchImageEdge: '邊緣樣式', launchEdgeCrisp: '銳利微線', launchEdgeFrame: '裝裱畫框',
-      launchPanelWidth: '卡片寬度', launchWidthNarrow: '窄', launchWidthWide: '寬', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchInfoWidth: '資訊欄寬度', launchImageSmall: '小', launchImageLarge: '大', launchFocusY: '圖片位置', launchFocusTop: '頂部', launchFocusBottom: '底部',
+      launchPanelWidth: '卡片寬度', launchWidthNarrow: '窄', launchWidthWide: '寬', launchPanelHeight: '卡片高度', launchHeightAuto: '低', launchHeightTall: '高', launchInfoWidth: '資訊欄寬度', launchInfoTransparency: '資訊框透明度', launchImageSmall: '小', launchImageLarge: '大', launchFocusY: '圖片位置', launchFocusTop: '頂部', launchFocusBottom: '底部',
       launchCropTitle: '調整桌布構圖', launchCropHint: '拖曳平移，滾輪或滑桿縮放', launchCropZoom: '縮放', launchCropReset: '重設', launchCropCancel: '取消', launchCropSave: '確定',
       launchGreeting: '問候語', launchGreetingHint: '問候語：留空則顯示「下午好」等。用 | 分隔多條，每天輪換；可用 {時段} {星期} {日期}。',
       launchShowQuota: '額度', launchShowUsage: '用量', launchShowHeatmap: '活躍度', launchShowModels: '模型佔比',
@@ -519,7 +522,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       fontFamily: '字體', themeColor: '主題色', fontSourceHan: '思源黑體 / Noto', fontGoogleSans: 'Google Sans', fontSystem: '系統預設', fontCustom: '自訂', fontPresets: '預設', customFont: '自訂中英文字體', customLatinFont: '英文 / 數字', customCjkFont: '中文', customLatinFontPlaceholder: '留空跟隨預設，如 Inter, Google Sans', customCjkFontPlaceholder: '留空預設 Noto Sans SC / 思源黑體',
       otherFeaturesSection: '其他功能', customBubbleColor: '氣泡顏色跟隨主題色', customBubbleColorHint: '開啟後對話氣泡與 AI 回覆豎線自動使用全域主題色；懸停訊息右下角圓點仍可單獨調整某一條。', bubbleColorNone: '跟隨主題', bubblePreviewUser: '幫我看看這個報錯怎麼修？', bubblePreviewAgent: '正在排查堆疊資訊與相關程式碼…',
       panelLayout: '面板高度', naturalLayout: '自然高度', matchedLayout: '對齊高度',
-      panelAnimation: '面板漸顯動畫', animNone: '無', animSlow: '慢', animFast: '快', panelShadow: '面板陰影', shadowNone: '無', shadowSubtle: '輕', shadowRich: '深', hoverModelMenu: '懸停展開模型選單',
+      panelAnimation: '面板漸顯動畫', animNone: '無', animSlow: '慢', animFast: '快', panelShadow: '面板陰影', shadowNone: '無', shadowSubtle: '輕', shadowRich: '深', panelTransparency: '面板透明度', panelBgColor: '面板底色', panelBgLight: '日間', panelBgDark: '夜間', panelBgReset: '恢復預設', hoverModelMenu: '懸停展開模型選單',
       density: '面板間距', compact: '緊湊', standard: '標準', spacious: '舒展',
       quotaIndicator: '額度圖形', cacheIndicator: '快取圖形', cacheIndicatorIcon: '圖示', ring: '圓環', bar: '進度條',
       labelCase: '面板大小寫', lowercase: '全小寫', titlecase: '首字母大寫',
@@ -1045,6 +1048,70 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     }
     return FONT_STACKS[prefs.fontFamily] || FONT_STACKS.sourceHan;
   }
+  function detectDarkTheme(root) {
+    try {
+      const doc = root?.ownerDocument || (typeof document !== 'undefined' ? document : null);
+      const html = doc?.documentElement;
+      if (html?.classList?.contains('dark')) return true;
+      if (html?.classList?.contains('light')) return false;
+      if (typeof getComputedStyle === 'function') {
+        const probe = doc?.body || html;
+        const bg = probe ? getComputedStyle(probe).backgroundColor : '';
+        const m = bg && bg.match(/[\d.]+/g);
+        if (m && m.length >= 3 && (m.length < 4 || Number(m[3]) >= 0.5)) {
+          return (0.2126 * Number(m[0]) + 0.7152 * Number(m[1]) + 0.0722 * Number(m[2])) / 255 < 0.5;
+        }
+      }
+      if (typeof matchMedia === 'function') return matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {}
+    return false;
+  }
+  function panelSurface(prefs = {}, isDark, root) {
+    const rawTr = prefs.panelTransparency;
+    const transparency = rawTr !== '' && rawTr !== null && rawTr !== undefined && Number.isFinite(Number(rawTr))
+      ? Math.max(0, Math.min(100, Math.round(Number(rawTr)))) : 0;
+    const opacity = 100 - transparency;
+    const dark = typeof isDark === 'boolean' ? isDark : detectDarkTheme(root);
+    const rawHex = dark ? prefs.panelBgDark : prefs.panelBgLight;
+    const hex = typeof rawHex === 'string' && /^#[0-9a-f]{6}$/i.test(rawHex.trim()) ? rawHex.trim().toLowerCase() : '';
+    const alphaNum = opacity / 100;
+    const alpha = alphaNum.toFixed(2);
+    const menuAlpha = (Math.max(85, opacity) / 100).toFixed(2);
+    let bg = '', bgSolid = '', bgMenu = '', contrast = '', menuContrast = '', fg = '';
+    if (!hex) {
+      bg = opacity === 100 ? '' : (opacity === 0 ? 'transparent' : 'color-mix(in srgb, var(--card, rgb(19, 19, 23)) ' + opacity + '%, transparent)');
+      bgMenu = opacity === 100 ? '' : 'color-mix(in srgb, var(--card, rgb(19, 19, 23)) ' + Math.max(85, opacity) + '%, transparent)';
+    } else {
+      const n = parseInt(hex.slice(1), 16);
+      const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      bgSolid = hex;
+      bg = opacity === 100 ? hex : (opacity === 0 ? 'transparent' : 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')');
+      bgMenu = opacity === 100 ? hex : 'rgba(' + r + ', ' + g + ', ' + b + ', ' + menuAlpha + ')';
+      const baseRgb = dark ? [26, 27, 30] : [255, 255, 255];
+      const compR = r * alphaNum + baseRgb[0] * (1 - alphaNum);
+      const compG = g * alphaNum + baseRgb[1] * (1 - alphaNum);
+      const compB = b * alphaNum + baseRgb[2] * (1 - alphaNum);
+      const compLum = (0.2126 * compR + 0.7152 * compG + 0.0722 * compB) / 255;
+      if (opacity > 0) {
+        const compDark = compLum < 0.5;
+        if (opacity >= 35 && compDark !== dark) {
+          contrast = compDark ? 'dark' : 'light';
+          fg = compDark ? '#ebebeb' : '#18181b';
+        } else if (opacity >= 65) {
+          contrast = compDark ? 'dark' : 'light';
+          fg = compDark ? '#ebebeb' : '#18181b';
+        }
+      }
+      const menuAlphaNum = Math.max(85, opacity) / 100;
+      const menuLum = (0.2126 * (r * menuAlphaNum + baseRgb[0] * (1 - menuAlphaNum))
+        + 0.7152 * (g * menuAlphaNum + baseRgb[1] * (1 - menuAlphaNum))
+        + 0.0722 * (b * menuAlphaNum + baseRgb[2] * (1 - menuAlphaNum))) / 255;
+      const menuDark = menuLum < 0.5;
+      if (menuDark !== dark) menuContrast = menuDark ? 'dark' : 'light';
+    }
+    const blur = opacity === 0 ? 'none' : (opacity < 100 ? 'blur(14px) saturate(135%)' : '');
+    return { transparency, opacity, dark, hex, bg, bgSolid, bgMenu, blur, contrast, menuContrast, fg };
+  }
   function appearance(prefs = {}) {
     return { fontFamily: ['sourceHan', 'googleSans', 'system', 'custom'].includes(prefs.fontFamily) ? prefs.fontFamily : 'sourceHan', panelLayout: prefs.panelLayout || 'natural', density: prefs.density || 'compact', panelAnimation: ['none', 'slow', 'fast'].includes(prefs.panelAnimation) ? prefs.panelAnimation : 'fast', panelShadow: ['none', 'subtle', 'rich'].includes(prefs.panelShadow) ? prefs.panelShadow : 'rich', quotaIndicator: prefs.quotaIndicator || 'ring', cacheIndicator: ['ring', 'bar'].includes(prefs.cacheIndicator) ? prefs.cacheIndicator : 'icon', labelCase: prefs.labelCase || 'lowercase', resetFormat: prefs.resetFormat === 'localized' ? 'localized' : 'compact', contextLayout: prefs.contextLayout === 'rows' ? 'rows' : 'columns', turnLayout: prefs.turnLayout === 'rows' ? 'rows' : 'columns', contextMarker: prefs.contextMarker === 'dot' ? 'dot' : 'square', turnMarker: prefs.turnMarker === 'dot' ? 'dot' : 'square', showContextBreakdown: String(prefs.showContextBreakdown !== false), showContextHistory: String(prefs.showContextHistory !== false), columnLabel: String(prefs.columnLabel !== false), columnValue: String(prefs.columnValue !== false), columnPercent: String(prefs.columnPercent === true) };
   }
@@ -1075,6 +1142,15 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     }
     const visual = appearance(prefs);
     for (const [key, value] of Object.entries(visual)) root.dataset[key] = value;
+    const surface = panelSurface(prefs, undefined, root);
+    for (const [prop, val] of [['--agy-panel-bg', surface.bg], ['--agy-panel-bg-solid', surface.bgSolid], ['--agy-panel-bg-menu', surface.bgMenu], ['--agy-panel-blur', surface.blur], ['--agy-panel-fg', surface.fg]]) {
+      if (val) root.style.setProperty(prop, val);
+      else root.style.removeProperty(prop);
+    }
+    if (surface.contrast) root.dataset.panelContrast = surface.contrast;
+    else delete root.dataset.panelContrast;
+    if (surface.menuContrast) root.dataset.menuContrast = surface.menuContrast;
+    else delete root.dataset.menuContrast;
     root.style.setProperty('--agy-font-family', resolveFontStack(prefs));
     const fieldOrder = String(prefs.columnOrder || 'label,value,percent').split(',');
     for (const field of ['label', 'value', 'percent']) root.style.setProperty('--agy-order-' + field, String(Math.max(0, fieldOrder.indexOf(field))));
@@ -1100,7 +1176,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     return t;
   }
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  return { version: 108, dictionaries, locale, systemLocale, apply, appearance, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextHistoryView, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
+  return { version: 113, dictionaries, locale, systemLocale, apply, appearance, panelSurface, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextHistoryView, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
 }
 
-export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 108) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;
+export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 113) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;

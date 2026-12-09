@@ -207,11 +207,11 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
   if (host.getAttribute('translate') !== 'no') host.setAttribute('translate', 'no');
 
   // Upgrade or initialize DOM structure in-place
-  if (root.getAttribute('data-deck-ver') !== '153') {
+  if (root.getAttribute('data-deck-ver') !== '156') {
     release(root);
     root._pinnedGroup = null;
     root.removeAttribute('data-pinned');
-    root.setAttribute('data-deck-ver', '153');
+    root.setAttribute('data-deck-ver', '156');
     root._speedActivity = null;
     root._motionPrev = null;
     root.style.cssText = [
@@ -274,6 +274,32 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         :host([data-panel-shadow="subtle"]) { --dk-pop-shadow: 0 4px 12px rgba(0, 0, 0, 0.10), 0 1px 3px rgba(0, 0, 0, 0.06); }
         :host([data-panel-animation="slow"]) { --dk-pop-anim: dk-pop-in 0.30s cubic-bezier(0.16, 1, 0.3, 1); }
         :host([data-panel-animation="none"]) { --dk-pop-anim: none; }
+        #deck-metrics-strip[data-panel-contrast="dark"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip),
+        #deck-metrics-strip[data-menu-contrast="dark"] .dk-ae-list {
+          --background: #141414;
+          --card: #222225;
+          --popover: #141414;
+          --foreground: #ebebeb;
+          --secondary-foreground: #e4e4e7;
+          --muted-foreground: #a1a1aa;
+          --border: rgba(255, 255, 255, 0.14);
+          --secondary: rgba(255, 255, 255, 0.10);
+        }
+        #deck-metrics-strip[data-panel-contrast="light"] :is(.dk-pop, .dk-model-options, .dk-model-sub, .dk-model-tiers, .dk-model-tip, .ces-set, .usage-calendar, .usage-tooltip),
+        #deck-metrics-strip[data-menu-contrast="light"] .dk-ae-list {
+          --background: #ffffff;
+          --card: #f4f4f5;
+          --popover: #ffffff;
+          --foreground: #18181b;
+          --secondary-foreground: #27272a;
+          --muted-foreground: #71717a;
+          --border: rgba(20, 24, 32, 0.12);
+          --secondary: rgba(20, 24, 32, 0.07);
+        }
+        #deck-metrics-strip[data-panel-contrast="dark"] .dk-pop,
+        #deck-metrics-strip[data-panel-contrast="light"] .dk-pop {
+          color: var(--muted-foreground);
+        }
         @keyframes dk-pop-in {
           from { opacity: 0; transform: translate3d(0, 6px, 0); }
           to { opacity: 1; transform: translate3d(0, 0, 0); }
@@ -285,7 +311,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           position: fixed; inset: auto; margin: 0; padding: 4px;
           border-radius: 12px;
           border: 1px solid color-mix(in srgb, var(--foreground, #fff) 11%, transparent);
-          background: var(--card, rgb(19, 19, 23));
+          background: var(--agy-panel-bg, var(--card, rgb(19, 19, 23)));
+          backdrop-filter: var(--agy-panel-blur, none);
+          -webkit-backdrop-filter: var(--agy-panel-blur, none);
           box-shadow: var(--dk-pop-shadow);
           color: var(--foreground, CanvasText);
         }
@@ -593,7 +621,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
           position: absolute;
           bottom: calc(100% + 8px);
           left: 0;
-          background: var(--card, rgb(19, 19, 23));
+          background: var(--agy-panel-bg, var(--card, rgb(19, 19, 23)));
+          backdrop-filter: var(--agy-panel-blur, none);
+          -webkit-backdrop-filter: var(--agy-panel-blur, none);
           border: 1px solid color-mix(in srgb, var(--foreground, #fff) 11%, transparent);
           border-radius: 10px;
           padding: var(--agy-pad-y, 10px) var(--agy-pad-x, 12px);
@@ -966,7 +996,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .usage-cell[data-usage-tip]:hover, #deck-metrics-strip .usage-cell[data-usage-tip][data-tip-active] { position: relative; z-index: 1; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--foreground, #ebebeb) 72%, transparent); }
         #deck-metrics-strip .usage-bar[data-usage-tip] { border-radius: 3px 3px 0 0; transition: background .1s ease; }
         #deck-metrics-strip .usage-bar[data-usage-tip]:hover, #deck-metrics-strip .usage-bar[data-usage-tip][data-tip-active] { background: color-mix(in srgb, var(--foreground, #ebebeb) 7%, transparent); }
-        #deck-metrics-strip .usage-calendar { position: fixed; inset: auto; margin: 0; top: 0; left: 0; z-index: 1000002; box-sizing: border-box; width: 224px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 97%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 8px 24px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+        #deck-metrics-strip .usage-calendar { position: fixed; inset: auto; margin: 0; top: 0; left: 0; z-index: 1000002; box-sizing: border-box; width: 224px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: var(--agy-panel-bg, color-mix(in srgb, var(--card, #222225) 97%, var(--background, #141414))); color: var(--foreground, #ebebeb); box-shadow: 0 8px 24px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: var(--agy-panel-blur, blur(8px)); -webkit-backdrop-filter: var(--agy-panel-blur, blur(8px)); }
         #deck-metrics-strip .usage-calendar[hidden], #deck-metrics-strip .usage-calendar[popover]:not(:popover-open) { display: none; }
         #deck-metrics-strip .usage-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
         #deck-metrics-strip .usage-cal-title { font-weight: 600; font-size: 12px; color: var(--foreground, #ebebeb); }
@@ -992,7 +1022,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .usage-cal-today { padding: 2px 6px; border: 0; border-radius: 4px; background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); color: var(--foreground, #ebebeb); font: inherit; font-size: 10.5px; cursor: pointer; }
         #deck-metrics-strip .usage-cal-today:hover:enabled { background: color-mix(in srgb, var(--foreground, #ebebeb) 14%, transparent); }
         #deck-metrics-strip .usage-cal-today:disabled { opacity: .35; cursor: default; }
-        #deck-metrics-strip .usage-tooltip { position: fixed; inset: auto; margin: 0; top: 0; left: 0; z-index: 1000003; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+        #deck-metrics-strip .usage-tooltip { position: fixed; inset: auto; margin: 0; top: 0; left: 0; z-index: 1000003; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: var(--agy-panel-bg, color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414))); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: var(--agy-panel-blur, blur(8px)); -webkit-backdrop-filter: var(--agy-panel-blur, blur(8px)); }
         #deck-metrics-strip .usage-tooltip[hidden], #deck-metrics-strip .usage-tooltip[popover]:not(:popover-open) { display: none; }
         #deck-metrics-strip .usage-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
         #deck-metrics-strip .usage-tip-title { font-weight: 600; color: var(--foreground, #ebebeb); white-space: nowrap; }
@@ -1674,6 +1704,22 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     footerLeft.appendChild(host);
   }
   const labels = presentation.apply(root, d.prefs);
+  if (!childAnchor && typeof presentation.panelSurface === 'function') {
+    const surface = presentation.panelSurface(d.prefs, undefined, root);
+    const docStyle = document.documentElement?.style;
+    if (docStyle) {
+      for (const [prop, val] of [
+        ['--agy-panel-bg', surface.bg],
+        ['--agy-panel-bg-solid', surface.bgSolid],
+        ['--agy-panel-bg-menu', surface.bgMenu],
+        ['--agy-panel-blur', surface.blur],
+        ['--agy-panel-fg', surface.fg],
+      ]) {
+        if (val) docStyle.setProperty(prop, val);
+        else docStyle.removeProperty(prop);
+      }
+    }
+  }
   const showSessionCapsule = d.prefs?.showSessionCapsule !== false;
   const grpCtx = root.querySelector('[data-el="grpCtx"]');
   const contextPill = grpCtx.querySelector('.dk-pill');
@@ -1751,6 +1797,7 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     const u = !childAnchor ? d.updateState : null;
     const uUi = root._updateUi;
     if (uUi) { uUi.latestData = u; uUi.latestLabels = labels; }
+    const showUpdateCapsule = d.prefs?.notifyUpdates === true && d.prefs?.showUpdateCapsule !== false;
     const showUpdate = Boolean(u?.update);
     const install = u?.install || null;
     const checkResult = u?.checkResult || null;
@@ -1758,9 +1805,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       : u?.checking ? 'checking'
       : checkResult?.status === 'error' ? 'check-error'
       : checkResult?.status === 'current' ? 'current' : '';
-    updateCapsuleVisible = Boolean(!childAnchor && uState);
+    updateCapsuleVisible = Boolean(!childAnchor && showUpdateCapsule && uState);
     grpUpdate.hidden = !updateCapsuleVisible;
-    grpUpdate.dataset.updateState = uState || 'none';
+    grpUpdate.dataset.updateState = updateCapsuleVisible ? (uState || 'none') : 'none';
     if (updateCapsuleVisible) {
       const updGet = name => grpUpdate.querySelector(`[data-upd="${name}"]`);
       const setTxt = (el, val) => { if (el && el.textContent !== val) el.textContent = val; };
@@ -2950,6 +2997,7 @@ function installRuntime(owner, hash) {
       launchPanel.dispose();
       bgWallpaper.dispose();
       inputPet.dispose();
+      for (const prop of ['--agy-panel-bg', '--agy-panel-bg-solid', '--agy-panel-bg-menu', '--agy-panel-blur', '--agy-panel-fg']) document.documentElement?.style?.removeProperty(prop);
       for (const [footer, entry] of [...mainHosts]) removeMain(footer, entry);
       for (const [anchor, entry] of [...childHosts]) removeChild(anchor, entry);
       if (globalThis.__agyCapsuleDeck === api) {

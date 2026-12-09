@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createSettingsStore, DEFAULT_SETTINGS } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
+import { createSettingsStore, DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
 import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
 import { toView } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
 import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
@@ -671,4 +671,72 @@ test('collapsedSettingsSections validates known scopes, persists across reloads,
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('panelTransparency and Day/Night panelBgLight/panelBgDark validate, persist, compute surface CSS vars and render controls', () => {
+  assert.equal(DEFAULT_SETTINGS.panelTransparency, 0);
+  assert.equal(DEFAULT_SETTINGS.panelBgLight, '');
+  assert.equal(DEFAULT_SETTINGS.panelBgDark, '');
+  assert.equal(normalizeSettings({ panelTransparency: -1, panelBgLight: 'rainbow', panelBgDark: '#123' }).panelTransparency, 0);
+  assert.equal(normalizeSettings({ panelTransparency: -1, panelBgLight: 'rainbow', panelBgDark: '#123' }).panelBgLight, '');
+  assert.equal(normalizeSettings({ panelTransparency: -1, panelBgLight: 'rainbow', panelBgDark: '#123' }).panelBgDark, '');
+  assert.equal(normalizeSettings({ panelTransparency: 45, panelBgLight: '#ABCDEF', panelBgDark: '#112233' }).panelTransparency, 45);
+  assert.equal(normalizeSettings({ panelBgLight: '#ABCDEF', panelBgDark: '#112233' }).panelBgLight, '#abcdef');
+  assert.equal(normalizeSettings({ panelBgLight: '#ABCDEF', panelBgDark: '#112233' }).panelBgDark, '#112233');
+
+  const ui = createPresentation();
+  const styles = {};
+  const root = {
+    style: {
+      getPropertyValue: k => styles[k] || '',
+      setProperty: (k, v) => { styles[k] = v; },
+      removeProperty: k => { delete styles[k]; },
+    },
+    dataset: {},
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const lightSurface = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: '30', panelBgLight: '#ffffff', panelBgDark: '#1e1b4b' }, false);
+  assert.equal(lightSurface.bg, 'rgba(255, 255, 255, 0.70)');
+  assert.equal(lightSurface.contrast, 'light');
+  const translucentDarkOnLight = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: 60, panelBgLight: '#1e1b4b' }, false);
+  assert.equal(translucentDarkOnLight.bg, 'rgba(30, 27, 75, 0.40)');
+  assert.equal(translucentDarkOnLight.contrast, '', 'does not force white text when translucent tint composites light over light IDE');
+  assert.equal(translucentDarkOnLight.menuContrast, 'dark', 'still sets dark contrast for 85%-opaque dropdown menus on light IDE');
+  const transparentBgWithTint = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: 100, panelBgLight: '#1e1b4b' }, false);
+  assert.equal(transparentBgWithTint.contrast, '');
+  assert.equal(transparentBgWithTint.menuContrast, 'dark');
+  const darkSurface = ui.panelSurface({ ...DEFAULT_SETTINGS, panelTransparency: 30, panelBgLight: '#ffffff', panelBgDark: '#1e1b4b' }, true);
+  assert.equal(darkSurface.bg, 'rgba(30, 27, 75, 0.70)');
+  assert.equal(darkSurface.contrast, 'dark');
+
+  ui.apply(root, { ...DEFAULT_SETTINGS, panelTransparency: 30, panelBgLight: '#1e1b4b' });
+  assert.equal(styles['--agy-panel-bg'], 'rgba(30, 27, 75, 0.70)');
+  assert.equal(styles['--agy-panel-blur'], 'blur(14px) saturate(135%)');
+  assert.equal(root.dataset.panelContrast, 'dark');
+  assert.equal(root.dataset.menuContrast, 'dark');
+
+  ui.apply(root, { ...DEFAULT_SETTINGS, panelTransparency: 100, panelBgLight: '#ffffff' });
+  assert.equal(styles['--agy-panel-bg'], 'transparent');
+  assert.equal(styles['--agy-panel-blur'], 'none');
+  assert.equal(root.dataset.panelContrast, undefined);
+  assert.equal(root.dataset.menuContrast, undefined);
+
+  ui.apply(root, { ...DEFAULT_SETTINGS, panelTransparency: 0, panelBgLight: '' });
+  assert.equal(styles['--agy-panel-bg'], undefined);
+  assert.equal(styles['--agy-panel-blur'], undefined);
+
+  assert.ok(UI_HTML.includes('id="setting-panel-bg-light"'));
+  assert.ok(UI_HTML.includes('id="setting-panel-bg-dark"'));
+  assert.ok(UI_HTML.includes('id="pv-bg-pop"'));
+  assert.ok(UI_HTML.includes('id="setting-panel-bg-apply"'));
+  assert.ok(UI_HTML.includes('data-setting-card="panelTransparency"'));
+  assert.ok(UI_HTML.includes('data-setting-card="launchInfoTransparency"'));
+  assert.ok(UI_HTML.includes('class="pv-launch-mod-inline"'));
+  assert.ok(!UI_HTML.includes('data-pick-setting="panelBgColor"'));
+  assert.ok(UI_HTML.includes("control.name === 'launchModelsStyle' && prefs.launchShowModels === false"), 'keeps model style dropdown disabled when models toggle is off');
+  assert.ok(UI_HTML.includes('body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #141414; --card: #222225; --popover: #141414;'));
+
+  const deckSrc = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/deck_injector.mjs', import.meta.url), 'utf8');
+  assert.ok(deckSrc.includes('#deck-metrics-strip[data-menu-contrast="dark"] .dk-ae-list') && deckSrc.includes('--popover: #141414;'));
 });

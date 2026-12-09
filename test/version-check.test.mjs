@@ -191,23 +191,70 @@ test('GitHub rate limits without a usable deadline back off and eventually wait 
   assert.equal(calls, 6);
 });
 
-test('the version notification setting defaults on for old settings and persists only booleans', t => {
+test('the version notification and footer capsule settings default on for old settings and persist only booleans', t => {
   const dir = mkdtempSync(join(tmpdir(), 'agy-version-setting-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, 'settings.json');
   writeFileSync(path, '{"language":"zh-TW"}');
   const store = createSettingsStore(path);
   assert.equal(store.read().notifyUpdates, true);
+  assert.equal(store.read().showUpdateCapsule, true);
   assert.equal(store.update({ notifyUpdates: false }).notifyUpdates, false);
+  assert.equal(store.read().showUpdateCapsule, true, 'toggling notifyUpdates keeps showUpdateCapsule intact');
+  assert.equal(store.update({ showUpdateCapsule: false }).showUpdateCapsule, false);
   const reopened = createSettingsStore(path);
   assert.equal(reopened.read().notifyUpdates, false);
+  assert.equal(reopened.read().showUpdateCapsule, false);
   assert.equal(reopened.read().language, 'zh-TW');
-  assert.equal(reopened.update({ notifyUpdates: 'true' }).notifyUpdates, false);
+  assert.equal(reopened.update({ notifyUpdates: 'true', showUpdateCapsule: 'true' }).notifyUpdates, false);
+  assert.equal(reopened.read().showUpdateCapsule, false);
   assert.equal(reopened.update({ notifyUpdates: true }).notifyUpdates, true);
+  assert.equal(reopened.read().showUpdateCapsule, false, 're-enabling notifyUpdates preserves footer capsule opt-out');
+  assert.equal(reopened.update({ showUpdateCapsule: true }).showUpdateCapsule, true);
+});
+
+test('turning off update alerts hides every footer update state without changing the capsule choice', () => {
+  const source = readFileSync(new URL('../agy-capsule/sidecars/agy_capsule/server.mjs', import.meta.url), 'utf8');
+  const readStateSource = source.match(/function readUpdateState\(\) \{[\s\S]*?\n\}/)[0];
+  const prefs = { notifyUpdates: true, showUpdateCapsule: true };
+  const flow = {
+    update: { manual: true, latestVersion: '2.0.0' },
+    manualBusy: true,
+    manualResult: { status: 'update' },
+    installResult: { status: 'updating' },
+    dismissedVersion: null,
+  };
+  let checks = 0;
+  const readState = new Function('settingsStore', 'updateFlow', 'triggerAutoVersionCheck', 'isUpdateInstalling',
+    'CURRENT_VERSION', 'RELEASES_URL', 'diagnosticSystem', `return (${readStateSource});`)(
+    { read: () => prefs }, flow, () => { checks++; },
+    () => ['updating', 'updated'].includes(flow.installResult?.status), '1.0.0', '', 'win32');
+  assert.equal(readState().state.update, flow.update);
+  assert.equal(checks, 1);
+  prefs.notifyUpdates = false;
+  for (const result of [{ status: 'updating' }, { status: 'updated' }, { status: 'error' }, null]) {
+    flow.installResult = result;
+    const { state } = readState();
+    assert.equal(state.showUpdateCapsule, false);
+    assert.equal(state.checking, false);
+    assert.equal(state.checkResult, null);
+    assert.equal(state.update, null);
+    assert.equal(state.install, null);
+    assert.equal(prefs.showUpdateCapsule, true);
+  }
+  assert.equal(checks, 1, 'turning alerts off must not start automatic checks');
+  prefs.notifyUpdates = true;
+  assert.equal(readState().state.update, flow.update, 're-enabling alerts restores the opted-in capsule');
+  prefs.showUpdateCapsule = false;
+  prefs.notifyUpdates = false;
+  readState();
+  prefs.notifyUpdates = true;
+  assert.equal(readState().state.update, null, 're-enabling alerts keeps an opted-out capsule hidden');
+  assert.equal(prefs.showUpdateCapsule, false);
 });
 
 test('sidebar renders all three languages, dismisses automatic prompts and reports manual results even after opt-out', async () => {
-  const ids = ['check', 'notify', 'status', 'notice', 'available', 'release', 'dismiss', 'update',
+  const ids = ['check', 'notify', 'capsule', 'status', 'notice', 'available', 'release', 'dismiss', 'update',
     'copy-diagnostics', 'copy-prompt', 'copy-status', 'diagnostics'];
   const nodes = Object.fromEntries(ids.map(id => {
     assert.match(UI_HTML, new RegExp('id="version-' + id + '"'));
@@ -223,6 +270,7 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   assert.doesNotMatch(UI_HTML, /setting-notify-updates|data-setting-card="notifyUpdates"|version-setting-help/);
   assert.ok(UI_HTML.includes(`id="version-number">v${CURRENT_VERSION}</strong>`));
   assert.match(UI_HTML, /class="pv-swatch" id="version-notify" aria-pressed="true" data-active="true"/);
+  assert.match(UI_HTML, /class="pv-swatch" id="version-capsule" aria-pressed="true" data-active="true" data-toggle-setting="showUpdateCapsule"/);
   assert.match(UI_HTML, /class="version-head" role="status" aria-atomic="true">\s*<strong id="version-available"><\/strong>\s*<a class="version-link" id="version-release"[^>]*><\/a>\s*<p class="version-feedback" id="version-status">/);
   assert.match(UI_HTML, /id="version-release" target="_blank" rel="noopener noreferrer"/);
   nodes.release.dataset.releasesUrl = 'https://github.com/Lumidarin/agy-capsule/releases';
@@ -240,26 +288,61 @@ test('sidebar renders all three languages, dismisses automatic prompts and repor
   const update = { status: 'update', currentVersion: '1.0.0', latestVersion: '2.0.0', releaseUrl: 'https://github.com/Lumidarin/agy-capsule/releases/tag/v2.0.0' };
   let reply = update;
   const { dictionaries } = createPresentation();
-  let language;
-  const setLanguage = (settingsLanguage, notifyUpdates) => {
+  let language, notifyState = true, capsuleState = true;
+  const setLanguage = (settingsLanguage, notifyUpdates, showUpdateCapsule = capsuleState) => {
     language = settingsLanguage;
-    panel.sync({ language: 'en', settingsLanguage, notifyUpdates }, dictionaries[settingsLanguage]);
+    notifyState = notifyUpdates;
+    capsuleState = showUpdateCapsule;
+    panel.sync({ language: 'en', settingsLanguage, notifyUpdates, showUpdateCapsule }, dictionaries[settingsLanguage]);
   };
   const panel = createVersionPanel(root, async mode => { calls.push(mode); return reply; }, patch => {
     saved.push(patch);
-    setLanguage(language, patch.notifyUpdates);
+    setLanguage(
+      language,
+      'notifyUpdates' in patch ? patch.notifyUpdates : notifyState,
+      'showUpdateCapsule' in patch ? patch.showUpdateCapsule : capsuleState,
+    );
   }, version => {
     installs.push(version);
     return new Promise(resolve => { resolveInstall = resolve; });
   }, () => now, 'win32 10.0.26100');
-  setLanguage('en', true);
+  setLanguage('en', true, true);
   assert.equal(nodes.notify.textContent, 'Update alerts');
   assert.equal(nodes.notify.dataset.active, 'true');
   assert.equal(nodes.notify.attributes['aria-pressed'], 'true');
+  assert.equal(nodes.capsule.textContent, 'Update capsule');
+  assert.equal(nodes.capsule.dataset.active, 'true');
+  assert.equal(nodes.capsule.attributes['aria-pressed'], 'true');
+  for (const preference of [true, false]) {
+    setLanguage('en', true, preference);
+    assert.equal(nodes.capsule.disabled, false);
+    setLanguage('en', false);
+    assert.equal(nodes.capsule.disabled, true);
+    assert.equal(nodes.capsule.dataset.active, 'false');
+    assert.equal(nodes.capsule.attributes['aria-pressed'], 'false');
+    assert.equal(capsuleState, preference, 'disabling alerts preserves the saved capsule choice');
+    nodes.capsule.click();
+    assert.deepEqual(saved, [], 'the disabled capsule control cannot change the saved choice');
+    setLanguage('en', true);
+    assert.equal(nodes.capsule.disabled, false);
+    assert.equal(nodes.capsule.dataset.active, String(preference));
+    assert.equal(nodes.capsule.attributes['aria-pressed'], String(preference));
+  }
+  setLanguage('en', true, true);
   await panel.checkAutomatically();
   assert.equal(nodes.available.textContent, '1.0.0 → 2.0.0');
   assert.equal(nodes.release.href, update.releaseUrl);
   assert.deepEqual(installs, [], 'a background version check does not start an install');
+  nodes.capsule.click();
+  assert.deepEqual(saved, [{ showUpdateCapsule: false }]);
+  assert.equal(nodes.capsule.dataset.active, 'false');
+  assert.equal(nodes.capsule.attributes['aria-pressed'], 'false');
+  assert.equal(nodes.notify.dataset.active, 'true', 'hiding the footer capsule keeps automatic alerts enabled');
+  assert.equal(nodes.notice.hidden, false, 'hiding the footer capsule keeps the sidebar update notice visible');
+  saved.length = 0;
+  nodes.capsule.click();
+  assert.deepEqual(saved, [{ showUpdateCapsule: true }]);
+  saved.length = 0;
   nodes.dismiss.click();
   assert.equal(nodes.notice.hidden, true);
   assert.equal(nodes.check.focused, true);
@@ -516,6 +599,8 @@ test('runtime bundle places grpUpdate logically rightmost after grpError with si
   }
   assert.ok(code.includes('applyUpdateState'));
   assert.ok(code.includes('ackUpdateAction'));
+  assert.ok(code.includes('showUpdateCapsule'));
+  assert.match(code, /updateCapsuleVisible\s*=\s*Boolean\(!childAnchor\s*&&\s*showUpdateCapsule\s*&&\s*uState\)/);
 });
 
 test('version checker falls back to releases.atom when api.github.com is rate-limited', async () => {

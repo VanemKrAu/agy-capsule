@@ -6,7 +6,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 177;
+export const PANEL_VERSION = 186;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -469,15 +469,15 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .version-panel { max-width: 1120px; margin: 0 auto 10px; font-size: 12.5px; color: var(--foreground, #ebebeb); container: version / inline-size; --version-link: color-mix(in srgb, #2b7fff 48%, var(--foreground, #ebebeb)); }
     .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel .version-line { display: none; }
     .sidebar-nav:has(.sidebar-tabs:is([data-view="stats"], [data-view="fx"])) + .version-panel:not(:has(#version-notice:not([hidden]))) { display: none; }
-    .version-line { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+    .version-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px; }
     #version-number { color: var(--muted-foreground, #a2a2a9); font-variant-numeric: tabular-nums; }
-    .version-controls { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+    .version-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; }
     .version-controls > .pv-swatch { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground, #a2a2a9); white-space: nowrap; font-size: 12px; font-weight: 400; line-height: 1; transition: background .12s ease, color .12s ease, opacity .12s ease, transform .08s ease; }
     .version-controls > .pv-swatch:hover:not(:disabled) { background: var(--secondary, #303034); color: var(--foreground, #ebebeb); }
     .version-controls > .pv-swatch:active:not(:disabled) { transform: scale(.97); }
-    #version-notify[data-active="false"] { opacity: .65; }
-    #version-notify::after { content: "✓"; font-size: 12px; font-weight: 600; line-height: 1; }
-    #version-notify[data-active="false"]::after { content: "×"; font-size: 14px; font-weight: 500; }
+    #version-notify[data-active="false"], #version-capsule[data-active="false"] { opacity: .65; }
+    #version-notify::after, #version-capsule::after { content: "✓"; font-size: 12px; font-weight: 600; line-height: 1; }
+    #version-notify[data-active="false"]::after, #version-capsule[data-active="false"]::after { content: "×"; font-size: 14px; font-weight: 500; }
     .version-panel button:disabled { opacity: .55; cursor: default; }
     .version-panel :is(button, a):focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
     .version-feedback { margin: 0; line-height: 1.5; }
@@ -600,7 +600,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .setting-sub-check input[type="checkbox"]:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
     .setting-sub-check > span { white-space: nowrap; }
     .setting-help-dot { flex-shrink: 0; width: 15px; height: 15px; padding: 0; border-radius: 50%; border: 1px solid var(--border, rgba(142,142,147,.4)); background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 10.5px; line-height: 13px; text-align: center; cursor: help; }
-    .metric-help { position: absolute; bottom: calc(100% + 5px); left: 0; z-index: 10; box-sizing: border-box; width: 100%; max-width: 360px; padding: 10px 12px; border: 1px solid var(--border, #444); border-radius: 6px; background: var(--card, #222225); color: var(--foreground, #ebebeb); line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 3px 12px #0003; visibility: hidden; pointer-events: none; }
+    .metric-help { position: absolute; bottom: calc(100% + 5px); left: 0; z-index: 10; box-sizing: border-box; width: 100%; max-width: 360px; padding: 10px 12px; border: 1px solid var(--border, #444); border-radius: 6px; background: var(--agy-panel-bg, var(--card, #222225)); color: var(--foreground, #ebebeb); line-height: 1.5; overflow-wrap: anywhere; box-shadow: 0 3px 12px #0003; backdrop-filter: var(--agy-panel-blur, none); visibility: hidden; pointer-events: none; }
     .metric-setting:not([data-help-dismissed]) .setting-head:hover ~ .metric-help,
     .metric-setting:not([data-help-dismissed]):focus-within .metric-help { visibility: visible; }
     .setting-preview { padding: 2px 0 1px; background: transparent; border: 0; font-size: 11.5px; line-height: 1.25; color: var(--muted-foreground, #8e8e93); font-variant-numeric: tabular-nums; overflow: hidden; }
@@ -848,7 +848,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-range-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .usage-range-caret { flex: none; font-size: 9px; opacity: .7; transition: transform .14s ease; }
     .usage-range[aria-expanded="true"] .usage-range-caret { transform: rotate(180deg); }
-    .usage-calendar { position: fixed; top: 0; left: 0; z-index: 65; box-sizing: border-box; width: 224px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 97%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 8px 24px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+    .usage-calendar { position: fixed; top: 0; left: 0; z-index: 65; box-sizing: border-box; width: 224px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: var(--agy-panel-bg, color-mix(in srgb, var(--card, #222225) 97%, var(--background, #141414))); color: var(--foreground, #ebebeb); box-shadow: 0 8px 24px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; font-variant-numeric: tabular-nums; backdrop-filter: var(--agy-panel-blur, blur(8px)); -webkit-backdrop-filter: var(--agy-panel-blur, blur(8px)); }
     .usage-calendar[hidden] { display: none; }
     .usage-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
     .usage-cal-title { font-weight: 600; font-size: 12px; color: var(--foreground, #ebebeb); }
@@ -897,7 +897,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-bar[data-usage-tip] { border-radius: 3px 3px 0 0; transition: background .1s ease; }
     .usage-bar[data-usage-tip]:hover, .usage-bar[data-usage-tip][data-tip-active] { background: color-mix(in srgb, var(--foreground, #ebebeb) 7%, transparent); }
     .usage-bar[data-usage-tip]:hover .usage-bar-stack, .usage-bar[data-usage-tip][data-tip-active] .usage-bar-stack { filter: brightness(1.12); }
-    .usage-tooltip { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414)); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }
+    .usage-tooltip { position: fixed; top: 0; left: 0; z-index: 60; pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(296px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.32)) 90%, transparent); background: var(--agy-panel-bg, color-mix(in srgb, var(--card, #222225) 96%, var(--background, #141414))); color: var(--foreground, #ebebeb); box-shadow: 0 6px 20px rgba(0, 0, 0, .38), 0 1px 3px rgba(0, 0, 0, .22); font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; backdrop-filter: var(--agy-panel-blur, blur(8px)); -webkit-backdrop-filter: var(--agy-panel-blur, blur(8px)); }
+    body[data-panel-contrast="dark"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #141414; --card: #222225; --popover: #141414; --foreground: #ebebeb; --muted-foreground: #a1a1aa; --border: rgba(255, 255, 255, 0.14); }
+    body[data-panel-contrast="light"] :is(.usage-calendar, .usage-tooltip, .metric-help) { --background: #ffffff; --card: #f4f4f5; --popover: #ffffff; --foreground: #18181b; --muted-foreground: #71717a; --border: rgba(20, 24, 32, 0.12); }
     .usage-tooltip.is-plain { padding: 6px 8px; border-radius: 7px; font-size: 11px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .28), 0 1px 2px rgba(0, 0, 0, .18); }
     .usage-tooltip[hidden] { display: none; }
     .usage-tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -1149,7 +1151,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-launch-note { font-size: 11.5px; line-height: 1.45; color: var(--muted-foreground, #8e8e93); }
     .pv-launch-note[data-error="true"] { color: #ef4444; }
     .pv-launch-row > .pv-launch-note { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .pv-launch-mods { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+    .pv-launch-mods { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
     /* One grid for every slider: label and end labels share their columns, so each slider stays on one compact row with aligned tracks. */
     .pv-launch-sliders { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr) max-content; align-items: center; gap: 8px 6px; }
     .pv-launch-srow { display: contents; }
@@ -1181,6 +1183,30 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-bg-presets { display: inline-flex; flex-wrap: wrap; gap: 4px; }
     .pv-bg-preset[data-active="true"] { background: var(--agy-theme-accent, #3b82f6); border-color: var(--agy-theme-accent, #3b82f6); color: #fff; }
     .pv-bg-val { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
+    .pv-panel-bg-opts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+    .pv-bg-pair { display: inline-flex; align-items: center; gap: 2px; }
+    .pv-bg-color-pick { position: relative; min-width: 0; padding: 2px 8px; gap: 5px; }
+    .pv-bg-pair[data-custom="true"] .pv-bg-color-pick,
+    .pv-bg-color-pick[aria-expanded="true"] { border-color: var(--agy-theme-accent, #3b82f6); color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--agy-theme-accent, #3b82f6) 14%, var(--card, #222225)); font-weight: 500; }
+    .pv-bg-color-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; border: 1px solid color-mix(in srgb, var(--foreground, #ebebeb) 28%, transparent); background: var(--pv-bg-dot, conic-gradient(#ef4444, #f59e0b, #22c55e, #3b82f6, #a855f7, #ef4444)); }
+    .pv-bg-pop { margin-top: 8px; padding: 8px; border-radius: 7px; border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.28)) 85%, transparent); background: color-mix(in srgb, var(--foreground, #ebebeb) 4%, var(--background, #141414)); display: flex; flex-direction: column; gap: 8px; }
+    .pv-bg-pop[hidden] { display: none; }
+    .pv-bg-pop-head { display: flex; align-items: center; gap: 6px; }
+    .pv-bg-pop-title { font-size: 11.5px; font-weight: 500; color: var(--foreground, #ebebeb); }
+    .pv-bg-hex { width: 72px; margin-left: auto; padding: 2px 6px; font: inherit; font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--foreground, #ebebeb); background: var(--card, #222225); border: 1px solid var(--border, #444); border-radius: 5px; user-select: text; }
+    .pv-bg-hex:focus { outline: 2px solid #388bfd; outline-offset: 0; border-color: transparent; }
+    .pv-bg-sv { position: relative; width: 100%; height: 100px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.28)) 85%, transparent); cursor: crosshair; touch-action: none; user-select: none; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(var(--pv-bg-hue, 220), 100%, 50%)); }
+    .pv-bg-sv-thumb { position: absolute; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.45); transform: translate(-50%, -50%); pointer-events: none; }
+    .pv-bg-hue { width: 100%; height: 10px; margin: 0; border-radius: 99px; appearance: none; -webkit-appearance: none; background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%); outline: none; cursor: pointer; }
+    .pv-bg-hue::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 1.5px solid rgba(0,0,0,.45); cursor: pointer; }
+    .pv-bg-rgb { display: grid; grid-template-columns: 12px minmax(0, 1fr) 26px; align-items: center; gap: 4px 6px; font-size: 11px; color: var(--muted-foreground, #8e8e93); font-variant-numeric: tabular-nums; }
+    .pv-bg-rgb input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--agy-theme-accent, #3b82f6); }
+    .pv-bg-rgb-val { text-align: right; }
+    .pv-bg-reset { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; }
+    .pv-bg-reset[hidden] { display: none; }
+    .pv-bg-reset:hover { color: var(--foreground, #ebebeb); background: var(--secondary, #303034); }
+    .pv-opacity-ctrl { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-width: 120px; max-width: 58%; flex: 0 1 175px; }
+    .pv-opacity-ctrl input[type="range"] { width: 100%; min-width: 0; margin: 0; accent-color: var(--agy-theme-accent, #3b82f6); }
     .pv-wp-tile.is-html { background: linear-gradient(135deg, #27223a 0%, #1b2a42 100%); color: #eef2ff; flex-direction: column; gap: 2px; padding: 4px; }
     .pv-wp-badge { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
     .pv-wp-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; opacity: 0.85; }
@@ -1192,6 +1218,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-launch-end { font-size: 11px; color: var(--muted-foreground, #8e8e93); white-space: nowrap; }
     .pv-launch-lo { text-align: right; }
     .pv-launch-mods .setting-check { flex: 0 0 auto; }
+    .pv-launch-mod-inline { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .pv-launch-mod-inline select { font: inherit; font-size: 11.5px; color: var(--foreground, #ebebeb); background: var(--card, #222225); border: 1px solid var(--border, #444); border-radius: 5px; padding: 2px 6px; transition: opacity .15s ease; }
+    .pv-launch-mod-inline select:disabled { opacity: .42; cursor: not-allowed; }
     .pv-bubble-left .setting-check { flex: 0 1 auto; }
     .pv-bubble-strip { display: inline-flex; align-items: stretch; flex: none; height: 18px; border-radius: 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--border, rgba(142,142,147,.38)) 85%, transparent); transition: opacity .15s ease; }
     .pv-bubble-card[data-checked="false"] .pv-bubble-strip { opacity: .45; }
@@ -1238,6 +1267,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       <strong id="version-number">${CURRENT_VERSION ? 'v' + CURRENT_VERSION : '—'}</strong>
       <div class="version-controls">
         <button type="button" class="pv-swatch" id="version-notify" aria-pressed="${DEFAULT_SETTINGS.notifyUpdates}" data-active="${DEFAULT_SETTINGS.notifyUpdates}" data-toggle-setting="notifyUpdates"></button>
+        ${!ide ? `<button type="button" class="pv-swatch" id="version-capsule" aria-pressed="${DEFAULT_SETTINGS.showUpdateCapsule}" data-active="${DEFAULT_SETTINGS.showUpdateCapsule}" data-toggle-setting="showUpdateCapsule"></button>` : ''}
         <button type="button" class="pv-swatch" id="version-check" aria-describedby="version-status"></button>
       </div>
     </div>
@@ -1459,6 +1489,51 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       ['slow', 'animSlow', '<span data-i18n="animSlow"></span>'],
       ['fast', 'animFast', '<span data-i18n="animFast"></span>'],
     ])}
+    <div class="setting-card" data-setting-card="panelBgColor">
+      <div class="setting-head">
+        <span class="setting-label" data-i18n="panelBgColor"></span>
+        <div class="pv-panel-bg-opts">
+          <span class="pv-bg-pair" id="setting-panel-bg-light-wrap" data-custom="false">
+            <button type="button" class="pv-swatch pv-bg-color-pick" id="setting-panel-bg-light" data-input-setting="panelBgLight" aria-haspopup="dialog" aria-expanded="false" aria-controls="pv-bg-pop">
+              <span class="pv-bg-color-dot" aria-hidden="true"></span>
+              <span data-i18n="panelBgLight"></span>
+            </button>
+            <button type="button" class="pv-bg-reset" id="setting-panel-bg-light-reset" hidden>×</button>
+          </span>
+          <span class="pv-bg-pair" id="setting-panel-bg-dark-wrap" data-custom="false">
+            <button type="button" class="pv-swatch pv-bg-color-pick" id="setting-panel-bg-dark" data-input-setting="panelBgDark" aria-haspopup="dialog" aria-expanded="false" aria-controls="pv-bg-pop">
+              <span class="pv-bg-color-dot" aria-hidden="true"></span>
+              <span data-i18n="panelBgDark"></span>
+            </button>
+            <button type="button" class="pv-bg-reset" id="setting-panel-bg-dark-reset" hidden>×</button>
+          </span>
+        </div>
+      </div>
+      <div class="pv-bg-pop" id="pv-bg-pop" hidden>
+        <div class="pv-bg-pop-head">
+          <span class="pv-bg-color-dot" id="pv-bg-preview-dot" aria-hidden="true"></span>
+          <span class="pv-bg-pop-title" id="pv-bg-pop-title"></span>
+          <input id="pv-bg-hex" class="pv-bg-hex" type="text" maxlength="7" spellcheck="false" autocomplete="off" value="#ffffff" />
+          <button type="button" id="setting-panel-bg-apply" class="pv-swatch pv-font-apply" aria-label="Apply">${PV_SVG.check}</button>
+        </div>
+        <div class="pv-bg-sv" id="pv-bg-sv"><span class="pv-bg-sv-thumb" id="pv-bg-sv-thumb"></span></div>
+        <input class="pv-bg-hue" id="pv-bg-hue" type="range" min="0" max="360" step="1" value="220" aria-label="Hue" />
+        <div class="pv-bg-rgb">
+          <span>R</span><input id="pv-bg-r" type="range" min="0" max="255" step="1" value="255" aria-label="R" /><span class="pv-bg-rgb-val" id="pv-bg-r-val">255</span>
+          <span>G</span><input id="pv-bg-g" type="range" min="0" max="255" step="1" value="255" aria-label="G" /><span class="pv-bg-rgb-val" id="pv-bg-g-val">255</span>
+          <span>B</span><input id="pv-bg-b" type="range" min="0" max="255" step="1" value="255" aria-label="B" /><span class="pv-bg-rgb-val" id="pv-bg-b-val">255</span>
+        </div>
+      </div>
+    </div>
+    <div class="setting-card" data-setting-card="panelTransparency">
+      <div class="setting-head">
+        <span class="setting-label" data-i18n="panelTransparency"></span>
+        <div class="pv-opacity-ctrl">
+          <input id="setting-panel-transparency" name="panelTransparency" type="range" min="0" max="100" step="1" value="${DEFAULT_SETTINGS.panelTransparency}" />
+          <span class="pv-bg-val" id="panel-transparency-val">${DEFAULT_SETTINGS.panelTransparency}%</span>
+        </div>
+      </div>
+    </div>
 
     ${renderScopeHeader('session', 'sessionCapsuleSection', 'showSessionCapsule', 'showSessionSidebar')}
     ${renderPickCard('cacheIndicator', [
@@ -1705,6 +1780,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <label class="pv-launch-srow" data-setting-card="launchInfoWidth"><span class="setting-label" data-i18n="launchInfoWidth"></span>
           <span class="pv-launch-end pv-launch-lo" data-i18n="launchWidthNarrow"></span><input name="launchInfoWidth" type="range" min="18" max="76" step="1" /><span class="pv-launch-end" data-i18n="launchWidthWide"></span>
         </label>
+        <label class="pv-launch-srow" data-setting-card="launchInfoTransparency"><span class="setting-label" data-i18n="launchInfoTransparency"></span>
+          <span class="pv-launch-end pv-launch-lo">0%</span><input name="launchInfoTransparency" type="range" min="0" max="100" step="1" /><span class="pv-bg-val" id="launch-info-transparency-val">${DEFAULT_SETTINGS.launchInfoTransparency}%</span>
+        </label>
       </div>
       <div class="pv-crop-backdrop" id="launch-crop-modal" role="dialog" aria-modal="true" hidden>
         <div class="pv-crop-modal">
@@ -1738,11 +1816,11 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <label class="setting-check" data-setting-card="launchShowQuota"><input name="launchShowQuota" type="checkbox"${DEFAULT_SETTINGS.launchShowQuota ? ' checked' : ''} /><span data-i18n="launchShowQuota"></span></label>
         <label class="setting-check" data-setting-card="launchShowUsage"><input name="launchShowUsage" type="checkbox"${DEFAULT_SETTINGS.launchShowUsage ? ' checked' : ''} /><span data-i18n="launchShowUsage"></span></label>
         <label class="setting-check" data-setting-card="launchShowHeatmap"><input name="launchShowHeatmap" type="checkbox"${DEFAULT_SETTINGS.launchShowHeatmap ? ' checked' : ''} /><span data-i18n="launchShowHeatmap"></span></label>
-        <label class="setting-check" data-setting-card="launchShowModels"><input name="launchShowModels" type="checkbox"${DEFAULT_SETTINGS.launchShowModels ? ' checked' : ''} /><span data-i18n="launchShowModels"></span></label>
+        <span class="pv-launch-mod-inline">
+          <label class="setting-check" data-setting-card="launchShowModels"><input name="launchShowModels" type="checkbox"${DEFAULT_SETTINGS.launchShowModels ? ' checked' : ''} /><span data-i18n="launchShowModels"></span></label>
+          <select name="launchModelsStyle" data-setting-card="launchModelsStyle"><option value="vertical" data-i18n="launchModelsVertical"></option><option value="horizontal" data-i18n="launchModelsHorizontal"></option></select>
+        </span>
       </div>
-      <label class="pv-launch-row pv-launch-subrow" data-setting-card="launchModelsStyle"><span class="setting-label" data-i18n="launchModelsStyle"></span>
-        <select name="launchModelsStyle"><option value="vertical" data-i18n="launchModelsVertical"></option><option value="horizontal" data-i18n="launchModelsHorizontal"></option></select>
-      </label>
     </div>
 
     <div class="settings-scope" data-settings-scope="wallpaper" data-i18n="bgWallpaperSection"></div>
@@ -2897,6 +2975,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') for (const setting of document.querySelectorAll('.metric-setting')) setting.dataset.helpDismissed = 'true';
     });
+    let activeBgKey = '';
     function applySettings(next, forceInputs = false) {
       prefs = { ...prefs, ...next };
       prefsSig = JSON.stringify(prefs);
@@ -2997,6 +3076,36 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         if (bubbleColorOn) bubblePreview.style.setProperty('--pv-bubble-accent', themeHex);
         else bubblePreview.style.removeProperty('--pv-bubble-accent');
       }
+      const panelTrPct = Number.isFinite(Number(prefs.panelTransparency)) ? Number(prefs.panelTransparency) : 0;
+      const panelTrVal = document.getElementById('panel-transparency-val');
+      if (panelTrVal) panelTrVal.textContent = panelTrPct + '%';
+      for (const [key, wrapId, btnId, resetId] of [
+        ['panelBgLight', 'setting-panel-bg-light-wrap', 'setting-panel-bg-light', 'setting-panel-bg-light-reset'],
+        ['panelBgDark', 'setting-panel-bg-dark-wrap', 'setting-panel-bg-dark', 'setting-panel-bg-dark-reset'],
+      ]) {
+        const val = typeof prefs[key] === 'string' && /^#[0-9a-f]{6}$/i.test(prefs[key]) ? prefs[key].toLowerCase() : '';
+        const wrap = document.getElementById(wrapId);
+        const btn = document.getElementById(btnId);
+        const resetBtn = document.getElementById(resetId);
+        if (wrap) {
+          wrap.dataset.custom = String(Boolean(val));
+          if (val) wrap.style.setProperty('--pv-bg-dot', val);
+          else wrap.style.removeProperty('--pv-bg-dot');
+        }
+        if (btn) btn.setAttribute('aria-expanded', String(activeBgKey === key));
+        if (resetBtn) {
+          resetBtn.hidden = !val;
+          resetBtn.title = settingsLabels.panelBgReset || 'Reset to default';
+          resetBtn.setAttribute('aria-label', settingsLabels.panelBgReset || 'Reset to default');
+        }
+      }
+      const bgHexEl = document.getElementById('pv-bg-hex');
+      if (bgHexEl && settingsLabels.panelBgColor) bgHexEl.setAttribute('aria-label', settingsLabels.panelBgColor);
+      const bgApplyEl = document.getElementById('setting-panel-bg-apply');
+      if (bgApplyEl) bgApplyEl.setAttribute('aria-label', settingsLabels.panelBgColor ? settingsLabels.panelBgColor + ': ✓' : 'Apply');
+      const launchInfoTrPct = Number.isFinite(Number(prefs.launchInfoTransparency)) ? Number(prefs.launchInfoTransparency) : 40;
+      const launchInfoTrVal = document.getElementById('launch-info-transparency-val');
+      if (launchInfoTrVal) launchInfoTrVal.textContent = launchInfoTrPct + '%';
       const petOptions = document.getElementById('setting-pet-options');
       if (petOptions) petOptions.hidden = prefs.inputPet !== true;
       const petCustom = document.getElementById('setting-pet-custom');
@@ -3008,8 +3117,11 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       if (launchInfoRow) launchInfoRow.hidden = prefs.launchArrangement === 'horizontal-fill' || (prefs.launchArrangement === 'horizontal-compact' && prefs.launchStyle !== 'split');
       const launchEdgeRow = document.querySelector('[data-setting-card="launchImageEdge"]');
       if (launchEdgeRow) launchEdgeRow.hidden = prefs.launchStyle !== 'split';
-      const launchModelsStyleRow = document.querySelector('[data-setting-card="launchModelsStyle"]');
-      if (launchModelsStyleRow) launchModelsStyleRow.hidden = prefs.launchShowModels === false;
+      const launchModelsStyleSelect = document.querySelector('.settings select[name="launchModelsStyle"]');
+      if (launchModelsStyleSelect) {
+        launchModelsStyleSelect.disabled = prefs.launchShowModels === false;
+        if (settingsLabels.launchModelsStyle) launchModelsStyleSelect.setAttribute('aria-label', settingsLabels.launchModelsStyle);
+      }
       const headerSelect = document.querySelector('.settings select[name="launchHeaderStyle"]');
       if (headerSelect) {
         const isLeft = prefs.launchLayout === 'top-left' || prefs.launchLayout === 'bottom-left';
@@ -3199,6 +3311,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           fontPop.hidden = true;
           fontTrigger?.setAttribute('aria-expanded', 'false');
         }
+        if (typeof setBgPopOpen === 'function') setBgPopOpen('');
       }
       void saveSettings({ collapsedSettingsSections: next });
     }
@@ -3628,6 +3741,169 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     bgLiveReadout('bgInnerOpacity', 'bg-inner-opacity-val', '%');
     bgLiveReadout('bgOuterOpacity', 'bg-outer-opacity-val', '%');
     bgLiveReadout('bgBlur', 'bg-blur-val', 'px');
+    const panelTrSlider = document.getElementById('setting-panel-transparency');
+    const panelTrOut = document.getElementById('panel-transparency-val');
+    panelTrSlider?.addEventListener('input', () => { if (panelTrOut) panelTrOut.textContent = panelTrSlider.value + '%'; });
+    const launchInfoTrSlider = document.querySelector('#setting-launch-options input[name="launchInfoTransparency"]');
+    const launchInfoTrOut = document.getElementById('launch-info-transparency-val');
+    launchInfoTrSlider?.addEventListener('input', () => { if (launchInfoTrOut) launchInfoTrOut.textContent = launchInfoTrSlider.value + '%'; });
+    const bgPop = document.getElementById('pv-bg-pop');
+    const bgPopTitle = document.getElementById('pv-bg-pop-title');
+    const bgPreviewDot = document.getElementById('pv-bg-preview-dot');
+    const bgHexInp = document.getElementById('pv-bg-hex');
+    const bgApplyBtn = document.getElementById('setting-panel-bg-apply');
+    const bgSvPad = document.getElementById('pv-bg-sv');
+    const bgSvThumb = document.getElementById('pv-bg-sv-thumb');
+    const bgHueInp = document.getElementById('pv-bg-hue');
+    const bgRInp = document.getElementById('pv-bg-r');
+    const bgGInp = document.getElementById('pv-bg-g');
+    const bgBInp = document.getElementById('pv-bg-b');
+    const bgRVal = document.getElementById('pv-bg-r-val');
+    const bgGVal = document.getElementById('pv-bg-g-val');
+    const bgBVal = document.getElementById('pv-bg-b-val');
+    let bgColorState = { h: 220, s: 0, v: 1 };
+    const hexToRgb = hex => {
+      const n = parseInt(hex.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    const rgbToHex = (r, g, b) => '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+    const rgbToHsv = (r, g, b) => {
+      const rn = r / 255, gn = g / 255, bn = b / 255;
+      const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn), d = max - min;
+      let h = 0;
+      if (d > 0) {
+        if (max === rn) h = ((gn - bn) / d) % 6;
+        else if (max === gn) h = (bn - rn) / d + 2;
+        else h = (rn - gn) / d + 4;
+        h = Math.round(h * 60);
+        if (h < 0) h += 360;
+      }
+      return [h, max === 0 ? 0 : d / max, max];
+    };
+    const hsvToRgb = (h, s, v) => {
+      const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+      let rn = 0, gn = 0, bn = 0;
+      if (h < 60) { rn = c; gn = x; }
+      else if (h < 120) { rn = x; gn = c; }
+      else if (h < 180) { gn = c; bn = x; }
+      else if (h < 240) { gn = x; bn = c; }
+      else if (h < 300) { rn = x; bn = c; }
+      else { rn = c; bn = x; }
+      return [Math.round((rn + m) * 255), Math.round((gn + m) * 255), Math.round((bn + m) * 255)];
+    };
+    const syncBgPopFromHsv = (h, s, v, updateHex = true) => {
+      bgColorState = { h: Math.max(0, Math.min(360, h)), s: Math.max(0, Math.min(1, s)), v: Math.max(0, Math.min(1, v)) };
+      const [r, g, b] = hsvToRgb(bgColorState.h, bgColorState.s, bgColorState.v);
+      const hex = rgbToHex(r, g, b);
+      if (bgSvPad) bgSvPad.style.setProperty('--pv-bg-hue', String(Math.round(bgColorState.h)));
+      if (bgSvThumb) {
+        bgSvThumb.style.left = (bgColorState.s * 100).toFixed(1) + '%';
+        bgSvThumb.style.top = ((1 - bgColorState.v) * 100).toFixed(1) + '%';
+      }
+      if (bgHueInp) bgHueInp.value = String(Math.round(bgColorState.h));
+      if (bgRInp) bgRInp.value = String(r);
+      if (bgGInp) bgGInp.value = String(g);
+      if (bgBInp) bgBInp.value = String(b);
+      if (bgRVal) bgRVal.textContent = String(r);
+      if (bgGVal) bgGVal.textContent = String(g);
+      if (bgBVal) bgBVal.textContent = String(b);
+      if (bgPreviewDot) bgPreviewDot.style.setProperty('--pv-bg-dot', hex);
+      if (updateHex && bgHexInp) bgHexInp.value = hex;
+      return hex;
+    };
+    const setBgPopOpen = (key, restoreFocus = false) => {
+      const prevKey = activeBgKey;
+      activeBgKey = key || '';
+      if (!bgPop) return;
+      bgPop.hidden = !activeBgKey;
+      const lightBtn = document.getElementById('setting-panel-bg-light');
+      const darkBtn = document.getElementById('setting-panel-bg-dark');
+      lightBtn?.setAttribute('aria-expanded', String(activeBgKey === 'panelBgLight'));
+      darkBtn?.setAttribute('aria-expanded', String(activeBgKey === 'panelBgDark'));
+      if (!activeBgKey) {
+        if (restoreFocus && prevKey) (prevKey === 'panelBgDark' ? darkBtn : lightBtn)?.focus?.();
+        return;
+      }
+      const fallback = activeBgKey === 'panelBgDark' ? '#18181c' : '#ffffff';
+      const cur = typeof prefs[activeBgKey] === 'string' && /^#[0-9a-f]{6}$/i.test(prefs[activeBgKey]) ? prefs[activeBgKey].toLowerCase() : fallback;
+      if (bgPopTitle) bgPopTitle.textContent = (activeBgKey === 'panelBgDark' ? settingsLabels.panelBgDark : settingsLabels.panelBgLight) || '';
+      const [r, g, b] = hexToRgb(cur);
+      const [h, s, v] = rgbToHsv(r, g, b);
+      syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, true);
+    };
+    const commitBgPop = (closeAfter = false, restoreFocus = false) => {
+      if (!activeBgKey) return;
+      const curFromState = rgbToHex(...hsvToRgb(bgColorState.h, bgColorState.s, bgColorState.v));
+      const raw = String(bgHexInp?.value || '').trim().toLowerCase();
+      const hex = /^#[0-9a-f]{6}$/.test(raw) ? raw : curFromState;
+      if (hex !== curFromState) {
+        const [r, g, b] = hexToRgb(hex);
+        const [h, s, v] = rgbToHsv(r, g, b);
+        syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, true);
+      } else if (bgHexInp && bgHexInp.value !== hex) {
+        bgHexInp.value = hex;
+      }
+      const key = activeBgKey;
+      if (closeAfter) setBgPopOpen('', restoreFocus);
+      if (prefs[key] !== hex) void saveSettings({ [key]: hex });
+    };
+    for (const [key, btnId, resetId] of [
+      ['panelBgLight', 'setting-panel-bg-light', 'setting-panel-bg-light-reset'],
+      ['panelBgDark', 'setting-panel-bg-dark', 'setting-panel-bg-dark-reset'],
+    ]) {
+      const btn = document.getElementById(btnId);
+      const resetBtn = document.getElementById(resetId);
+      btn?.addEventListener('click', () => setBgPopOpen(activeBgKey === key ? '' : key));
+      resetBtn?.addEventListener('click', () => {
+        if (activeBgKey === key) setBgPopOpen('', true);
+        if (prefs[key]) void saveSettings({ [key]: '' });
+      });
+    }
+    bgApplyBtn?.addEventListener('click', () => commitBgPop(true, true));
+    bgHueInp?.addEventListener('input', () => syncBgPopFromHsv(Number(bgHueInp.value), bgColorState.s, bgColorState.v, true));
+    bgHueInp?.addEventListener('change', () => commitBgPop(false));
+    for (const slider of [bgRInp, bgGInp, bgBInp]) {
+      slider?.addEventListener('input', () => {
+        const [h, s, v] = rgbToHsv(Number(bgRInp.value), Number(bgGInp.value), Number(bgBInp.value));
+        syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, true);
+      });
+      slider?.addEventListener('change', () => commitBgPop(false));
+    }
+    if (bgSvPad) {
+      let draggingSv = false;
+      const pickSv = event => {
+        const rect = bgSvPad.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const s = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        const v = Math.max(0, Math.min(1, 1 - (event.clientY - rect.top) / rect.height));
+        syncBgPopFromHsv(bgColorState.h, s, v, true);
+      };
+      bgSvPad.addEventListener('pointerdown', event => {
+        draggingSv = true;
+        bgSvPad.setPointerCapture?.(event.pointerId);
+        pickSv(event);
+      });
+      bgSvPad.addEventListener('pointermove', event => { if (draggingSv) pickSv(event); });
+      const endSv = event => {
+        if (!draggingSv) return;
+        draggingSv = false;
+        pickSv(event);
+        commitBgPop(false);
+      };
+      bgSvPad.addEventListener('pointerup', endSv);
+      bgSvPad.addEventListener('pointercancel', endSv);
+    }
+    bgHexInp?.addEventListener('input', () => {
+      const raw = String(bgHexInp.value || '').trim().toLowerCase();
+      if (/^#[0-9a-f]{6}$/.test(raw)) {
+        const [r, g, b] = hexToRgb(raw);
+        const [h, s, v] = rgbToHsv(r, g, b);
+        syncBgPopFromHsv(s === 0 || v === 0 ? bgColorState.h : h, s, v, false);
+      }
+    });
+    bgHexInp?.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); commitBgPop(true, true); }
+    });
 
     // Interactive pan & zoom framing modal for image wallpapers.
     const cropModal = document.getElementById('launch-crop-modal');
@@ -3758,7 +4034,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     });
     document.getElementById('launch-crop-cancel')?.addEventListener('click', closeCropModal);
     cropModal?.addEventListener('click', event => { if (event.target === cropModal) closeCropModal(); });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && cropModal && !cropModal.hidden) closeCropModal(); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && cropModal && cropModal.hidden === false) { event.preventDefault?.(); event.stopImmediatePropagation?.(); closeCropModal(); } });
     document.getElementById('launch-crop-save')?.addEventListener('click', () => {
       closeCropModal();
       const post = cropState.target === 'bg' ? postBgWallpaper : postLaunchWallpaper;
@@ -4039,8 +4315,16 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       });
     }
     document.addEventListener('pointerdown', event => {
-      if (!fontPop || fontPop.hidden) return;
-      if (!event.target.closest('[data-setting-card="fontFamily"]')) setFontPopOpen(false);
+      if (fontPop && !fontPop.hidden && !event.target?.closest?.('[data-setting-card="fontFamily"]')) setFontPopOpen(false);
+      if (activeBgKey && bgPop && !bgPop.hidden && !event.target?.closest?.('[data-setting-card="panelBgColor"]')) setBgPopOpen('');
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (activeBgKey && bgPop && !bgPop.hidden && cropModal?.hidden !== false) {
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        setBgPopOpen('', true);
+      }
     });
     for (const chip of document.querySelectorAll('[data-custom-font-preset]')) {
       chip.addEventListener('click', () => {
@@ -4660,6 +4944,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         const detailPop = control.closest('.pv-detail-pop');
         const parentDisabled = (control.name === 'speedAnimation' && prefs.showSpeed === false)
           || (control.name === 'showAvgTps' && prefs.showRequestMetrics === false)
+          || (control.name === 'launchModelsStyle' && prefs.launchShowModels === false)
           || (prefs.modelEffortPicker !== true && control.name !== 'modelEffortPicker' && fxSection.contains(control))
           || (!!optionCard && !control.closest('.setting-head > .setting-check, .setting-pair-item') && optionCard.dataset.checked === 'false')
           || (!!thresholdCard && !control.closest('.setting-head > .setting-check, .setting-pair-item') && thresholdCard.dataset.checked === 'false')
@@ -4683,6 +4968,12 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
     window.addEventListener('resize', updateSidebarPolling);
     document.addEventListener('visibilitychange', updateSidebarPolling);
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+      new MutationObserver(() => { presentation.apply(document.body, prefs); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
+    }
+    if (typeof matchMedia === 'function') {
+      matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { presentation.apply(document.body, prefs); });
+    }
     updateSidebarPolling();
   </script>
 </body>

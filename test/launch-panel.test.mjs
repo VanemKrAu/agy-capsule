@@ -155,7 +155,7 @@ test('launch panel runtime defers mounting until expected wallpaper and tint are
 
 test('launch panel avoids purple backdrop flash, caches decoded HTML5 wallpaper and parks live iframe on same scope', () => {
   assert.match(LAUNCH_PANEL_CSS, /\.lp\{[^}]*background:var\(--lp-bg\)/, 'wallpapered cards inherit host surface background instead of accent tint');
-  assert.match(LAUNCH_PANEL_CSS, /\.lp\.bare\{[^}]*background:var\(--lp-tint\)/, 'bare mode keeps accent tint background');
+  assert.match(LAUNCH_PANEL_CSS, /\.lp\.bare\{[^}]*width:fit-content;[^}]*margin:0 auto;background:var\(--lp-bare-bg,transparent\)/, 'bare mode shrinks to centered translucent info card');
   assert.match(LAUNCH_PANEL_CSS, /\.img-html\{[^}]*opacity:0;transition:opacity/, 'cold HTML5 iframe fades in smoothly');
   assert.match(LAUNCH_PANEL_CSS, /\.img-html\.is-ready\{opacity:1\}/, 'HTML5 iframe becomes visible once ready');
   const { code } = buildRuntimeBundle(1);
@@ -164,4 +164,25 @@ test('launch panel avoids purple backdrop flash, caches decoded HTML5 wallpaper 
   assert.ok(code.includes("if (!host?.isConnected || host.style.display === 'none')"), 'wakes parked or geometry-hidden panel immediately');
   assert.ok(code.includes('scheduleSettle()'), 'retries layout settlement across animation frames instead of waiting 1s');
   assert.ok(code.includes('scope.moveBefore'), 'preserves iframe browsing context when reordering inside scope');
+});
+
+test('launchInfoTransparency validates 0-100, propagates into view signature, and bare mode skips height stretch and bg cutout', () => {
+  assert.equal(DEFAULT_SETTINGS.launchInfoTransparency, 40);
+  assert.equal(normalizeSettings({ launchInfoTransparency: -5 }).launchInfoTransparency, 40);
+  assert.equal(normalizeSettings({ launchInfoTransparency: 120 }).launchInfoTransparency, 40);
+  assert.equal(normalizeSettings({ launchInfoTransparency: 0 }).launchInfoTransparency, 0);
+  assert.equal(normalizeSettings({ launchInfoTransparency: 85 }).launchInfoTransparency, 85);
+
+  const v0 = buildLaunchView({ prefs: { ...DEFAULT_SETTINGS, launchInfoTransparency: 0 }, presentation, now: NOW });
+  const v85 = buildLaunchView({ prefs: { ...DEFAULT_SETTINGS, launchInfoTransparency: 85 }, presentation, now: NOW });
+  assert.equal(v0.infoTransparency, 0);
+  assert.equal(v85.infoTransparency, 85);
+  assert.notEqual(launchSignature(v0), launchSignature(v85));
+
+  const { code } = buildRuntimeBundle(1);
+  assert.ok(code.includes("if (card.classList?.contains('bare')) return null;"), 'bg wallpaper does not punch cutout behind bare info card');
+  assert.ok(code.includes('const minHeight = hasWallpaper && view.height'), 'bare mode does not stretch empty minHeight');
+  assert.ok(LAUNCH_PANEL_CSS.includes('.lp.bare.arr-fill:not(.has-heat) .row3>.sbox{min-width:170px}'), 'only applies wide row3 min-width when fill heat chart is absent');
+  assert.ok(LAUNCH_PANEL_CSS.includes('.lp.bare .hm{width:var(--lp-hm-w,auto);max-width:100%}'), 'respects explicit heatmap column width in compact bare mode');
+  assert.ok(code.includes('const isRowBand = isFill || (hasImage && isCompactH'), 'keeps bare layout independent of wallpaper style when no image');
 });

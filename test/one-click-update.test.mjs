@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -54,7 +54,7 @@ function archive(files = packageFiles(), extra = []) {
 }
 
 function fixture(t, version = '1.1.0') {
-  const temp = mkdtempSync(join(tmpdir(), 'agy updater '));
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), 'agy updater ')));
   t.after(() => rmSync(temp, { recursive: true, force: true }));
   const pluginsDirectory = join(temp, '.gemini', 'config', 'plugins');
   const root = join(pluginsDirectory, 'agy-capsule');
@@ -362,4 +362,34 @@ test('a directory occupying an optional runtime file path is left intact', async
   });
   assert.equal(readFileSync(localFile, 'utf8'), 'keep this file');
   instance.unchanged();
+});
+
+test('allows updates when an ancestor of pluginsDirectory is a symlink, but still rejects a symlinked plugin root', async t => {
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  const instance = fixture(t);
+  const linkedHome = join(mkdtempSync(join(tmpdir(), 'agy link ')), 'home');
+  t.after(() => rmSync(dirname(linkedHome), { recursive: true, force: true }));
+  symlinkSync(instance.temp, linkedHome, linkType);
+  const linkedPluginsDirectory = join(linkedHome, '.gemini', 'config', 'plugins');
+
+  // Node ESM resolves import.meta.url through symlinks while os.homedir() keeps the link path.
+  const updateViaLinkedPlugins = instance.updater(async () => new Response(archive()), {
+    pluginsDirectory: linkedPluginsDirectory,
+  });
+  assert.deepEqual(await updateViaLinkedPlugins(latest), { status: 'updated', version: latest });
+  assert.equal(readFileSync(join(instance.root, 'plugin.json'), 'utf8'), manifest(latest));
+
+  // A symlinked agy-capsule directory itself must still be rejected whether inspected via the link or real path.
+  const altPlugins = join(dirname(linkedHome), 'alt-plugins');
+  mkdirSync(altPlugins, { recursive: true });
+  const linkedPluginRoot = join(altPlugins, 'agy-capsule');
+  symlinkSync(instance.root, linkedPluginRoot, linkType);
+  const neverFetch = async () => assert.fail('must not fetch');
+  for (const sidecarDirectory of [instance.directory, join(linkedPluginRoot, SIDECAR_PATH)]) {
+    const update = createPluginUpdater({
+      sidecarDirectory, pluginsDirectory: altPlugins,
+      checkVersion: async () => verified, downloadOptions: { fetchImpl: neverFetch },
+    });
+    assert.deepEqual(await update(latest), { status: 'error', reason: 'notInstalled', diagnostics: { step: 'inspect' } });
+  }
 });
