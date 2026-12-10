@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startDeckInjector, buildRuntimeBundle, createComposerOriginResolver } from '../agy-capsule/sidecars/agy_capsule/deck_injector.mjs';
@@ -285,5 +285,68 @@ test('CDP pushes independent payloads to multiple split panes without moving the
     await injector?.stop();
     globalThis.fetch = originals.fetch; globalThis.WebSocket = originals.WebSocket; Date.now = originals.now;
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('composer discovery falls back to daemon/ls_<hash>.json for SSH remote hubs and isolates remote vs local windows', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-ssh-hub-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const daemonDir = join(dir, 'daemon');
+  mkdirSync(daemonDir, { recursive: true });
+  writeFileSync(join(daemonDir, 'ls_0000000000000001.json'), JSON.stringify({
+    pid: 1001, httpPort: 39000, httpsPort: 37000, csrfToken: 'other-hub',
+  }));
+  writeFileSync(join(daemonDir, 'ls_14b5b8b4e06bc747.json'), JSON.stringify({
+    pid: 46428, httpPort: 39077, httpsPort: 37887, csrfToken: 'remote-hub',
+  }));
+  const portFile = join(dir, 'DevToolsActivePort');
+  writeFileSync(portFile, '51454\n');
+  const env = { ANTIGRAVITY_LS_ADDRESS: 'localhost:39077', ANTIGRAVITY_CSRF_TOKEN: 'ssh-sidecar-token' };
+
+  const resolve = createComposerOriginResolver([dir], env);
+  const connectedIds = [];
+  const originals = { fetch: globalThis.fetch, WebSocket: globalThis.WebSocket };
+  class FakeSocket {
+    constructor(url) {
+      this.id = new URL(url).pathname.split('/').at(-1);
+      connectedIds.push(this.id);
+      this.readyState = 0;
+      queueMicrotask(() => { this.readyState = 1; this.onopen?.(); });
+    }
+    send(raw) {
+      const { id, method } = JSON.parse(raw);
+      if (method === 'Page.getFrameTree') {
+        this.onmessage({ data: JSON.stringify({ id, result: { frameTree: { frame: { id: 'f1' } } } }) });
+      } else if (method === 'Runtime.enable') {
+        this.onmessage({ data: JSON.stringify({ method: 'Runtime.executionContextCreated', params: { context: { origin: 'https://127.0.0.1:37887', uniqueId: 'ctx-1', auxData: { isDefault: true, frameId: 'f1' } } } }) });
+        this.onmessage({ data: JSON.stringify({ id, result: {} }) });
+      } else {
+        this.onmessage({ data: JSON.stringify({ id, result: { result: { value: null } } }) });
+      }
+    }
+    close() { if (this.readyState !== 3) { this.readyState = 3; queueMicrotask(() => this.onclose?.()); } }
+  }
+  globalThis.WebSocket = FakeSocket;
+  globalThis.fetch = async (url, opts) => {
+    if (url.endsWith('/RetrieveUserQuotaSummary')) {
+      return new Response(null, { status: opts.headers['x-codeium-csrf-token'] === 'ssh-sidecar-token' ? 200 : 403 });
+    }
+    return {
+      ok: true,
+      json: async () => [
+        { id: 'remote-win', type: 'page', url: 'https://127.0.0.1:37887/c/05350698-3afe-44cc-962e-730310744d34', webSocketDebuggerUrl: 'ws://127.0.0.1:51454/devtools/page/remote-win' },
+        { id: 'local-win', type: 'page', url: 'https://127.0.0.1:51478/c/fad36c8a-0252-4adb-bd1b-e3a33d11f533', webSocketDebuggerUrl: 'ws://127.0.0.1:51454/devtools/page/local-win' },
+      ],
+    };
+  };
+  let injector;
+  try {
+    assert.equal(await resolve(), 'https://127.0.0.1:37887');
+    injector = startDeckInjector(async () => ({ contextTokens: 100 }), { productRoots: [dir], env, portFile, instanceTs: 1000 });
+    await injector.tick();
+    assert.deepEqual(connectedIds, ['remote-win'], 'must only connect to the SSH remote window matching ls_<hash>.json httpsPort');
+  } finally {
+    await injector?.stop();
+    globalThis.fetch = originals.fetch; globalThis.WebSocket = originals.WebSocket;
   }
 });

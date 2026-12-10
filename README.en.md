@@ -216,6 +216,12 @@ To have an AI install it, send this to Antigravity:
 Please install agy-capsule for me following https://github.com/Lumidarin/agy-capsule/blob/main/docs/linux-install.md
 ```
 
+### SSH remote Linux
+
+When Antigravity Desktop connects to a remote Linux host over SSH, **install and enable v1.8.0 or later on both your local computer and the remote server**, and launch local Antigravity with `--remote-debugging-port=0`.
+
+The local plugin forwards the debugging port automatically by default. Open **Settings → SSH Remote** in the local sidebar to view status, specify a host, or restart forwarding. See the [SSH remote guide](./docs/ssh-remote.md#english) for the full setup.
+
 ### FAQ
 
 > **The capsule disappeared after an Antigravity update — do I need to update agy-capsule?**
@@ -261,13 +267,14 @@ Browser regression tests are optional. With Playwright and Chromium installed, r
 - **Split view**: Every visible main conversation shows its own footer capsules at the same time; the sidebar follows the focused conversation.
 - **Subagent conversations**: Subagent conversations include all footer capsule features except quota (with a read-only model badge, and turn metrics counted per latest execution). Each capsule stays hidden when its own data is unavailable; it never substitutes data from the parent conversation.
 - **Cloud projects**: Cloud project conversations already show the footer capsules (context, speed, latest request, etc.), though the Antigravity host does not yet expose the plugin sidebar in cloud windows. Settings are shared with local windows and can be adjusted from any local project's sidebar.
+- **SSH remote Linux**: Footer capsules work in SSH remote windows, with local and remote windows updating independently. Install and enable the plugin on both hosts; see the [SSH remote guide](./docs/ssh-remote.md#english).
 - **Antigravity CLI (`agy`)**: If you also use `agy` in the terminal, check out the companion project **[agy-capsule-cli](https://github.com/Lumidarin/agy-capsule-cli)** — a customizable statusline for Antigravity CLI with per-item toggles, custom colors, and an [online configurator](https://lumidarin.github.io/agy-capsule-cli/).
 
 ## Next stops
 
 Directions we may explore later, with no committed timeline:
 
-- **WSL and SSH remote windows**: Show capsules in WSL and SSH remote windows.
+- **WSL windows**: Show capsules in WSL windows.
 - **Pets**: Further refine the existing pet features.
 - **Introductory video**: Showcase the launch panel and pets.
 

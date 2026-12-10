@@ -1,7 +1,7 @@
 // Deck injector: mounts a compact metrics strip into the Antigravity composer
 // footer (next to the model selector) via the local DevTools (CDP) endpoint.
 import { isConversationId } from './desktop_pet.mjs';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { loopbackFetch } from './loopback_fetch.mjs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
@@ -3024,17 +3024,41 @@ export { pageMount, toView };
 
 // The host publishes its HTTP (language server) and HTTPS (composer) ports
 // together. Match the current session, not the newest record on disk.
+// Local desktop hosts write daemon/hub_<httpPort>.json; SSH remote hubs write
+// daemon/ls_<hash>.json with the same httpPort/httpsPort fields.
+function readDaemonHub(root, httpPort) {
+  const daemonDir = join(root, 'daemon');
+  const parseValid = file => {
+    try {
+      const hub = JSON.parse(readFileSync(join(daemonDir, file), 'utf8'));
+      if (hub?.httpPort === httpPort && Number.isInteger(hub.httpsPort) && hub.httpsPort >= 1 && hub.httpsPort <= 65535) {
+        return hub;
+      }
+    } catch {}
+    return null;
+  };
+  const direct = parseValid('hub_' + httpPort + '.json');
+  if (direct) return direct;
+  let files;
+  try { files = readdirSync(daemonDir).filter(name => /^ls_[0-9a-f]+\.json$/i.test(name)).sort(); }
+  catch { return null; }
+  for (const name of files) {
+    const hub = parseValid(name);
+    if (hub) return hub;
+  }
+  return null;
+}
+
 export function createComposerOriginResolver(productRoots = [], env = process.env, now = Date.now) {
   let session;
   return async function composerOrigin() {
     const address = env.ANTIGRAVITY_LS_ADDRESS, token = env.ANTIGRAVITY_CSRF_TOKEN;
     const match = /^(127\.0\.0\.1|localhost):([1-9]\d{0,4})$/.exec(address || '');
     if (!match || +match[2] > 65535 || !token) { session = null; return null; }
+    const httpPort = +match[2];
     for (const root of productRoots) {
-      let hub;
-      try { hub = JSON.parse(readFileSync(join(root, 'daemon', 'hub_' + match[2] + '.json'), 'utf8')); }
-      catch { continue; }
-      if (hub?.httpPort !== +match[2] || !Number.isInteger(hub.httpsPort) || hub.httpsPort < 1 || hub.httpsPort > 65535) continue;
+      const hub = readDaemonHub(root, httpPort);
+      if (!hub) continue;
       const origin = new URL('https://127.0.0.1:' + hub.httpsPort).origin;
       if (!session || session.address !== address || session.token !== token || session.origin !== origin || session.pid !== hub.pid) {
         session = { address, token, origin, pid: hub.pid, verified: false, retryAt: 0, delay: 4000 };
@@ -3058,6 +3082,28 @@ export function createComposerOriginResolver(productRoots = [], env = process.en
     session = null;
     return null;
   };
+}
+
+// Native/explicit port files still work. SSH bridges publish one record per
+// tunnel instead of overwriting the native file or another desktop's record.
+function readCdpPorts(portFile) {
+  const files = [portFile];
+  try {
+    const records = portFile + '.d';
+    for (const name of readdirSync(records).sort()) {
+      if (/^[1-9]\d{0,4}\.\d+$/.test(name)) files.push(join(records, name));
+    }
+  } catch {}
+  const ports = new Set();
+  let foundFile = false;
+  for (const file of files) {
+    try {
+      const port = readFileSync(file, 'utf8').split(/\r?\n/)[0].trim();
+      foundFile = true;
+      if (/^\d{1,5}$/.test(port) && +port >= 1 && +port <= 65535) ports.add(String(+port));
+    } catch {}
+  }
+  return { ports: [...ports], foundFile };
 }
 
 export function startDeckInjector(inspect, options = {}) {
@@ -3089,7 +3135,7 @@ export function startDeckInjector(inspect, options = {}) {
   };
   const connect = async target => {
     const ws = new WebSocket(target.webSocketDebuggerUrl);
-    const entry = { ws, pending: new Map(), nextId: 1, lastPayload: '', lastPath: '', origin: new URL(target.url).origin };
+    const entry = { ws, debuggerUrl: target.webSocketDebuggerUrl, pending: new Map(), nextId: 1, lastPayload: '', lastPath: '', origin: new URL(target.url).origin };
     await new Promise((resolve, reject) => {
       const fail = message => { clearTimeout(timer); retire(entry, target.id); reject(new Error(message)); };
       const timer = setTimeout(() => fail('ws timeout'), 3000);
@@ -3140,27 +3186,41 @@ export function startDeckInjector(inspect, options = {}) {
   };
   const pages = async () => {
     if (lastListAt && now() - lastListAt < 4000) return cachedPages;
-    let port;
-    try { port = readFileSync(options.portFile || PORT_FILE, 'utf8').split(/\r?\n/)[0].trim(); }
-    catch { discovery = 'missing'; logOnce('DevToolsActivePort not found'); return []; }
+    const { ports, foundFile } = readCdpPorts(options.portFile || PORT_FILE);
+    if (!ports.length) {
+      discovery = foundFile ? 'unreachable' : 'missing';
+      logOnce(foundFile ? 'CDP list failed: invalid CDP port' : 'DevToolsActivePort not found');
+      return [];
+    }
     try {
-      if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('invalid CDP port');
-      const response = await loopbackFetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000), redirect: 'error' });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const targets = await response.json();
+      // Probe together so a stale tunnel cannot delay every live desktop in turn.
+      const results = await Promise.allSettled(ports.map(async port => {
+        const response = await loopbackFetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(3000), redirect: 'error' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const targets = await response.json();
+        if (!Array.isArray(targets)) throw new Error('invalid CDP target list');
+        return { targets, wsOrigin: new URL('ws://127.0.0.1:' + port).origin };
+      }));
+      const reachable = results.filter(result => result.status === 'fulfilled').map(result => result.value);
+      if (!reachable.length) throw results[0].reason;
       const origin = await composerOrigin();
-      const wsOrigin = new URL('ws://127.0.0.1:' + Number(port)).origin;
-      cachedPages = targets.filter(t => {
-        if (!origin || (options.isComposerTarget ? !options.isComposerTarget(t) : t?.type !== 'page') || typeof t.id !== 'string' || !t.id || !URL.canParse(t.url) || new URL(t.url).origin !== origin || !URL.canParse(t.webSocketDebuggerUrl)) return false;
-        const ws = new URL(t.webSocketDebuggerUrl);
-        return ws.origin === wsOrigin && ws.pathname === '/devtools/page/' + t.id && !ws.username && !ws.password && !ws.search && !ws.hash;
-      });
-      if (options.filterWindowTargets && cachedPages.length) cachedPages = await options.filterWindowTargets(cachedPages, targets, wsOrigin);
+      cachedPages = [];
+      for (const { targets, wsOrigin } of reachable) {
+        let matched = targets.filter(t => {
+          if (!origin || (options.isComposerTarget ? !options.isComposerTarget(t) : t?.type !== 'page') || typeof t.id !== 'string' || !t.id || !URL.canParse(t.url) || new URL(t.url).origin !== origin || !URL.canParse(t.webSocketDebuggerUrl)) return false;
+          const ws = new URL(t.webSocketDebuggerUrl);
+          return ws.origin === wsOrigin && ws.pathname === '/devtools/page/' + t.id && !ws.username && !ws.password && !ws.search && !ws.hash;
+        });
+        if (options.filterWindowTargets && matched.length) matched = await options.filterWindowTargets(matched, targets, wsOrigin);
+        if (matched.length) { cachedPages = matched; break; }
+      }
       if (origin && cachedPages.length > 0) lastListAt = now();
       discovery = origin ? 'ok' : 'unverified';
       if (!origin) logOnce('composer origin not verified for this host session; footer paused');
-      const ids = new Set(cachedPages.map(t => t.id));
-      for (const [id, entry] of sockets) if (!ids.has(id) || entry.origin !== origin) retire(entry, id);
+      const targetsById = new Map(cachedPages.map(t => [t.id, t]));
+      for (const [id, entry] of sockets) {
+        if (targetsById.get(id)?.webSocketDebuggerUrl !== entry.debuggerUrl || entry.origin !== origin) retire(entry, id);
+      }
       return cachedPages;
     } catch (error) { discovery = 'unreachable'; logOnce('CDP list failed: ' + error.message); return []; }
   };

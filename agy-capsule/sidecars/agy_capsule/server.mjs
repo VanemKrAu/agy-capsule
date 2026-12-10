@@ -27,6 +27,7 @@ import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } fr
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 import { createQuotaExporter } from './quota_export.mjs';
+import { createSshCdpBridge } from './ssh_cdp_bridge.mjs';
 
 const SIDECAR_STARTED_AT = Date.now();
 const LAUNCH_WARMUP_GRACE_MS = 1800;
@@ -685,6 +686,7 @@ const isMain = (() => {
 if (isMain) installEpipeGuard();
 let deckInjector = null;
 let desktopPet = null;
+let sshBridge = null;
 let petPanelContext = null;
 let petMetadataLookup = null;
 let petLastProjectId = '';
@@ -835,6 +837,7 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
       ...await readSelectedConversation(conversationId, false, false, deckInjector?.contextEstimate(conversationId), 'sidebar'),
       deckCdp,
       deckCdpInfo: cdpNotice.info(deckCdp),
+      sshBridge: sshBridge?.status?.() ?? null,
       availableModels: deckInjector?.models?.(conversationId) ?? [],
     };
   }, 'POST');
@@ -853,6 +856,7 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
     usageLifecycle.sync(prefs);
     syncQuotaActivity();
     desktopPet?.sync();
+    void sshBridge?.sync?.();
     void deckInjector?.tick?.();
     return prefs;
   }, 'POST');
@@ -877,6 +881,10 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
     return res;
   }, 'POST');
   app.api('/api/fix-cdp-shortcut', () => cdpNotice.fixShortcuts(), 'POST');
+  app.api('/api/ssh-bridge/restart', async () => ({
+    ok: true,
+    sshBridge: (await sshBridge?.restart?.()) ?? null,
+  }), 'POST');
   const ready = app.run();
   installAsyncHostRoutes(app);
   await ready;
@@ -925,6 +933,11 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     bgWallpaperStore.read(startupPrefs.bgWallpaper);
   }
   void injector.tick();
+  sshBridge = createSshCdpBridge({
+    productRoots: conversationDirs.map(dir => dirname(dir)),
+    getPrefs: () => settingsStore.read(),
+  });
+  sshBridge.start();
   let petTimer;
   if (petSupported && process.env.ANTIGRAVITY_SIDECAR_WEB_PORT && process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN?.trim()) {
     desktopPet = createDesktopPet({
@@ -962,7 +975,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     clearInterval(petTimer);
     desktopPet?.stop();
     console.log('[agy-capsule] restarting/stopping:', reason);
-    try { await injector.stop(); }
+    try { await Promise.all([injector.stop(), sshBridge?.stop?.()]); }
     finally { process.exit(0); }
   };
   const stopWatching = startSelfReloadWatcher(dirname(fileURLToPath(import.meta.url)), () => void shutdown('plugin files changed'));

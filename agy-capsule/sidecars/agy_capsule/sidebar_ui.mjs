@@ -1878,6 +1878,21 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         <div class="pv-launch-note" data-i18n="inputPetCustomHint"></div>
       </div>
     </div>
+
+    ${!ide ? `<div class="settings-scope" data-settings-scope="ssh" data-i18n="sshSection"></div>
+    ${renderCheckCard({ id: 'setting-ssh-bridge', helpId: 'ssh-bridge', key: 'sshBridgeEnabled', tip: 'sshBridgeTip', checked: DEFAULT_SETTINGS.sshBridgeEnabled })}
+    <div class="setting-card pv-launch-card" id="setting-ssh-bridge-options"${DEFAULT_SETTINGS.sshBridgeEnabled ? '' : ' hidden'}>
+      <div class="pv-launch-col" data-setting-card="sshBridgeTargets">
+        <span class="setting-label" data-i18n="sshBridgeTargets"></span>
+        <input class="pv-launch-text" name="sshBridgeTargets" type="text" maxlength="240" spellcheck="false" autocomplete="off" />
+      </div>
+      <div class="pv-launch-row">
+        <span class="pv-launch-note" id="setting-ssh-bridge-status" role="status"></span>
+        <span class="pv-launch-actions">
+          <button type="button" class="pv-launch-btn" id="setting-ssh-bridge-restart" data-i18n="sshBridgeRestart"></button>
+        </span>
+      </div>
+    </div>` : ''}
   </section>
 
   <section class="settings settings-fx sidebar-view" id="sidebar-fx" role="tabpanel" aria-labelledby="sidebar-tab-fx" tabindex="0" hidden>
@@ -2039,7 +2054,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     );
     let savingSettings = false;
     let settingsEpoch = 0;
-    let lastData = null, refreshing = false, refreshFailures = 0;
+    let lastData = null, refreshing = false, refreshFailures = 0, restartingSshBridge = false;
     let conversationId = null, conversationEpoch = 0;
     let sampleCode = '', sampleCount = 0, healthCode = '';
     let usageData = null;
@@ -3145,6 +3160,15 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         launchGreetingInput.setAttribute('aria-label', settingsLabels.launchGreeting || 'Greeting');
         if (forceInputs || document.activeElement !== launchGreetingInput) launchGreetingInput.value = String(prefs.launchGreeting || '');
       }
+      const sshOptions = document.getElementById('setting-ssh-bridge-options');
+      if (sshOptions) sshOptions.hidden = prefs.sshBridgeEnabled !== true && lastData?.sshBridge?.isRemoteHost !== true;
+      const sshTargetsInput = document.querySelector('.settings input[name="sshBridgeTargets"]');
+      if (sshTargetsInput) {
+        sshTargetsInput.placeholder = settingsLabels.sshBridgeTargetsHint || '';
+        sshTargetsInput.setAttribute('aria-label', settingsLabels.sshBridgeTargets || 'SSH hosts');
+        if (forceInputs || document.activeElement !== sshTargetsInput) sshTargetsInput.value = String(prefs.sshBridgeTargets || '');
+      }
+      renderSshBridgeStatus();
       const launchNote = document.getElementById('setting-launch-wallpaper-note');
       // The note only appears for an upload error; the Remove button already shows a picture is set.
       if (launchNote) launchNote.hidden = launchNote.dataset.error !== 'true';
@@ -4439,6 +4463,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           renderModelList();
           if (sidebarView === 'stats') replayStats();
           renderHealthNotice();
+          renderSshBridgeStatus();
         }
         if (!savingSettings && requestedSettingsEpoch === settingsEpoch) void versionPanel.checkAutomatically();
       } catch {
@@ -4823,6 +4848,62 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
 
     // Shown on both tabs; text follows the open tab's language.
+    function renderSshBridgeStatus() {
+      const statusEl = document.getElementById('setting-ssh-bridge-status');
+      const restartBtn = document.getElementById('setting-ssh-bridge-restart');
+      const targetsInput = document.querySelector('.settings input[name="sshBridgeTargets"]');
+      if (!statusEl && !restartBtn) return;
+      const info = lastData?.sshBridge || null;
+      const isRemote = info?.isRemoteHost === true;
+      if (targetsInput) targetsInput.disabled = isRemote;
+      if (restartBtn) {
+        restartBtn.disabled = restartingSshBridge || isRemote || prefs.sshBridgeEnabled !== true;
+        restartBtn.textContent = restartingSshBridge
+          ? (settingsLabels.sshBridgeRestarting || 'Restarting...')
+          : (settingsLabels.sshBridgeRestart || 'Restart bridge');
+      }
+      if (!statusEl) return;
+      if (isRemote) {
+        statusEl.textContent = settingsLabels.sshBridgeStatusRemote || 'Remote host session';
+        return;
+      }
+      const state = info?.state || (prefs.sshBridgeEnabled === true ? 'idle' : 'disabled');
+      const targets = Array.isArray(info?.targets) ? info.targets : [];
+      if (state === 'disabled') statusEl.textContent = settingsLabels.sshBridgeStatusDisabled || 'Disabled';
+      else if (state === 'waiting-cdp') statusEl.textContent = settingsLabels.sshBridgeStatusWaitingCdp || 'Waiting for CDP';
+      else if (state === 'running') {
+        const summary = targets.filter(t => t.status === 'running').map(t => t.target + ':' + t.port).join(', ');
+        statusEl.textContent = summary ? (settingsLabels.sshBridgeStatusRunning || 'Bridging') + ' (' + summary + ')' : (settingsLabels.sshBridgeStatusRunning || 'Bridging');
+      } else if (state === 'reconnecting') {
+        const err = targets.find(t => t.error)?.error || '';
+        statusEl.textContent = err ? (settingsLabels.sshBridgeStatusReconnecting || 'Reconnecting') + ': ' + err : (settingsLabels.sshBridgeStatusReconnecting || 'Reconnecting');
+      } else {
+        statusEl.textContent = settingsLabels.sshBridgeStatusIdle || 'Idle';
+      }
+    }
+    const sshBridgeRestartBtn = document.getElementById('setting-ssh-bridge-restart');
+    if (sshBridgeRestartBtn) {
+      sshBridgeRestartBtn.addEventListener('click', async () => {
+        if (restartingSshBridge) return;
+        restartingSshBridge = true;
+        renderSshBridgeStatus();
+        try {
+          const res = await postApi('/api/ssh-bridge/restart');
+          const result = await res.json();
+          if (lastData && result && 'sshBridge' in result) lastData.sshBridge = result.sshBridge;
+        } catch {}
+        finally {
+          restartingSshBridge = false;
+          renderSshBridgeStatus();
+        }
+      });
+    }
+    const sshBridgeTargetsInput = document.querySelector('.settings input[name="sshBridgeTargets"]');
+    if (sshBridgeTargetsInput) {
+      sshBridgeTargetsInput.addEventListener('change', () => {
+        void saveSettings({ sshBridgeTargets: sshBridgeTargetsInput.value });
+      });
+    }
     let fixingShortcut = false;
     let shortcutFixMessageKey = '';
     const cdpFixBtn = document.getElementById('cdp-fix-btn');
