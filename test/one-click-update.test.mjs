@@ -315,6 +315,29 @@ test('one-click update preserves a custom Windows Node executable and uses the n
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { ...releaseManifest, command });
 });
 
+test('one-click update preserves a custom POSIX Node executable and ignores non-absolute commands', async t => {
+  const instance = fixture(t);
+  const path = join(instance.directory, 'sidecar.json');
+  const command = '/home/yuji/.local/share/node/v24.19.0/bin/node';
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(sidecar), command, ui_config: { old: true } }));
+  const releaseManifest = { ...JSON.parse(sidecar), ui_config: { release: true } };
+  const files = packageFiles();
+  files.set(SIDECAR_PATH + '/sidecar.json', JSON.stringify(releaseManifest));
+
+  const update = instance.updater(async () => new Response(archive(files)));
+
+  assert.deepEqual(await update(latest), { status: 'updated', version: latest });
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { ...releaseManifest, command });
+
+  // A relative or non-Node command is not preserved.
+  for (const ignored of ['./node', '/usr/bin/custom-wrapper']) {
+    writeFileSync(join(instance.root, 'plugin.json'), manifest('1.1.0'));
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(sidecar), command: ignored }));
+    assert.deepEqual(await update(latest), { status: 'updated', version: latest });
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), releaseManifest);
+  }
+});
+
 test('a failed swap restores the previous installation and reports only safe diagnostics', async t => {
   for (const [code, reason] of [['EACCES', 'permission'], ['EBUSY', 'locked'], ['EPERM', 'install']]) {
     const instance = fixture(t);

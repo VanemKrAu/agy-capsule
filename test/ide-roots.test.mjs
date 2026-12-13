@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveDataRoots, diagnoseConversation } from '../ide/data_roots.mjs';
 import { ideComposerSession } from '../ide/composer.mjs';
+import { isVisualStudioCode } from '../ide/host.mjs';
 
 const temporary = t => {
   const root = mkdtempSync(join(tmpdir(), 'agy-ide-roots-'));
@@ -76,6 +77,22 @@ test('IDE target selection reads the current multi-root workspace on every looku
   assert.equal(session.isComposerTarget(target('')), true);
 });
 
+test('VS Code and Insiders match the official first-folder sidebar, not the Standalone target', () => {
+  assert.equal(isVisualStudioCode({ uriScheme: 'vscode' }), true);
+  assert.equal(isVisualStudioCode({ uriScheme: 'vscode-insiders' }), true);
+  assert.equal(isVisualStudioCode({ uriScheme: 'antigravity-ide' }), false);
+  const first = 'file:///same-project', second = 'file:///other-root';
+  const session = ideComposerSession('/logs/window2/exthost/capsule', [first, second], { vscodeHost: true });
+  const target = extra => ({ type: 'iframe', url: 'http://127.0.0.1:9559/?' + new URLSearchParams({
+    extensionView: 'true', extensionVariant: 'vs-code', workspaceUri: first, ...extra,
+  }) });
+  assert.equal(session.isComposerTarget(target({})), true);
+  assert.equal(session.isComposerTarget(target({ workspaceUri: second })), false);
+  assert.equal(session.isComposerTarget(target({ hostVariant: 'antigravity-ide' })), false);
+  assert.equal(session.isComposerTarget(target({ workspaceUri: '' })), false);
+  assert.equal(ideComposerSession('/logs/window2/exthost/capsule', [first]).isComposerTarget(target({})), false);
+});
+
 test('same-workspace composer frames are isolated by their trusted workbench window ID', async t => {
   const original = globalThis.WebSocket;
   t.after(() => { globalThis.WebSocket = original; });
@@ -124,6 +141,16 @@ test('same-workspace composer frames are isolated by their trusted workbench win
   assert.equal(calls.length, 2, 'untrusted top-level pages and mismatched debugger endpoints are never read');
   assert.deepEqual(await session.filterWindowTargets([b], [b, wrapTwo], endpoint), []);
   assert.deepEqual(await session.filterWindowTargets([b], all, 'ws://remote.invalid:49200'), []);
+  const stock = ideComposerSession('/logs/window2/exthost/capsule', ['file:///same-project'], { vscodeHost: true });
+  const codeFrame = frame => ({ ...frame, url: frame.url.replace('&hostVariant=antigravity-ide', '') });
+  const codeWrapper = frame => ({ ...frame, url: frame.url + '?extensionId=google.google-antigravity&purpose=webviewView' });
+  const ca = codeFrame(a), cb = codeFrame(b), cw = codeWrapper(wrapTwo);
+  const codeTargets = [ca, cb, one, two, codeWrapper(wrapOne), cw];
+  assert.deepEqual(await stock.filterWindowTargets([ca, cb], codeTargets, endpoint), [cb]);
+  assert.deepEqual(await stock.filterWindowTargets([cb], [cb, two, { ...cw, url: cw.url.replace('webviewView', 'webviewPanel') }], endpoint), []);
+  assert.deepEqual(await stock.filterWindowTargets([cb], [cb, two, { ...cw, url: cw.url.replace('google.google-antigravity', 'another.extension') }], endpoint), []);
+  const ambiguous = { ...cb, id: 'composer-b2' };
+  assert.deepEqual(await stock.filterWindowTargets([cb, ambiguous], [...codeTargets, ambiguous], endpoint), []);
   ids.set(two.webSocketDebuggerUrl, null);
   assert.deepEqual(await session.filterWindowTargets([b], all, endpoint), [], 'unreadable window ID never mounts');
 });

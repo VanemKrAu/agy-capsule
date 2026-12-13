@@ -25,7 +25,8 @@ function bridge() {
       const action = btn.dataset.ideAction;
       const label = text(btn.closest('#sidebar-settings') ? sl : lang, ...labels[action]);
       if (btn.textContent !== label) btn.textContent = label;
-      if (action === 'repair') btn.hidden = !d.windows;
+      if (action === 'repair') btn.hidden = !d.standalone || !d.windows;
+      if (action === 'check' || action === 'updates') btn.hidden = !d.standalone;
       if (action === 'cli-quota') btn.hidden = !d.canReadCli;
       if (action === 'updates') btn.setAttribute('aria-pressed', String(data.prefs.notifyUpdates));
     }
@@ -104,7 +105,7 @@ function bridge() {
   });
 }
 
-export function sidebarProvider(version, routes) {
+export function sidebarProvider(version, routes, composer) {
   return { resolveWebviewView(view) {
     view.webview.options = { enableScripts: true, localResourceRoots: [] };
     const messages = view.webview.onDidReceiveMessage(async msg => {
@@ -115,6 +116,6 @@ export function sidebarProvider(version, routes) {
       await view.webview.postMessage({ id: msg.id, status, body });
     });
     view.onDidDispose(() => messages.dispose());
-    view.webview.html = createSidebarHtml({ version, ide: { nonce: randomBytes(18).toString('hex'), bridge } });
+    view.webview.html = createSidebarHtml({ version, routes, composer, ide: { nonce: randomBytes(18).toString('hex'), bridge } });
   } };
 }

@@ -27,6 +27,7 @@ import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } fr
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 import { createQuotaExporter } from './quota_export.mjs';
+import { createResetFeed } from './gemini_resets.mjs';
 import { createSshCdpBridge } from './ssh_cdp_bridge.mjs';
 
 const SIDECAR_STARTED_AT = Date.now();
@@ -195,6 +196,11 @@ let cachedQuota = null;
 let lastQuotaSuccessAt = 0;
 let quotaManaged = false;
 let deckPageActive = false;
+const resetFeed = createResetFeed();
+function resetFeedEnabled() {
+  const prefs = settingsStore.read();
+  return prefs.showGeminiResets && prefs.showQuotaCapsule && cachedQuota?.quotaGroups.length > 0;
+}
 let sidebarLastSeenAt = 0;
 let sidebarIdleTimer = null;
 const SIDEBAR_ACTIVE_TTL_MS = 3500;
@@ -234,6 +240,16 @@ async function loadQuotaOnce() {
       } catch {} // Optional detection must not restart the sidecar.
     }
     const firstQuota = cachedQuota === null;
+    if (deckPageActive && resetFeedEnabled()) {
+      const recovered = quotaGroups.some(group => {
+        const prev = cachedQuota.quotaGroups.find(g => g.displayName === group.displayName);
+        return group.buckets?.some(bucket => {
+          const old = prev?.buckets?.find(b => b.window === bucket.window);
+          return bucket.remainingFraction === 1 && old?.remainingFraction < 1 && Date.parse(old.resetTime) > Date.now() + 60000;
+        });
+      });
+      if (recovered) void resetFeed.refresh({ recovered });
+    }
     cachedQuota = { quotaGroups, cloudPaygo, hideQuota: quotaGroups.length === 0 };
     lastQuotaSuccessAt = Date.now();
     // Export only the existing successful observation; disk failures must not
@@ -295,6 +311,7 @@ function buildQuotaPayload() {
   const stale = paused || (st.consecutiveErrors > 0 && lastQuotaSuccessAt > 0);
   return {
     quotaGroups: base.quotaGroups,
+    ...(resetFeedEnabled() && { geminiResets: resetFeed.read() }),
     cloudPaygo: base.cloudPaygo,
     hideQuota: paused ? false : base.hideQuota,
     quotaPaused: paused,
@@ -669,8 +686,23 @@ function savePetImage(data) {
   return settingsStore.update({ inputPetImages: petImageStore.present() });
 }
 
+const composerFeatures = {
+  readBubbleColors: convId => bubbleColorStore.readConversation(convId),
+  readDefaultBubbleColor: () => { const s = settingsStore.read(); return s.customBubbleColorEnabled ? (s.themeColor || 'blue') : 'none'; },
+  readTimeline,
+  sideChatEnabled: () => settingsStore.read().showSideChatCapsules === true,
+  readLaunchPanel,
+  readBgWallpaper,
+  readInputPet,
+};
+const assetRoutes = {
+  '/api/launch-wallpaper': saveLaunchWallpaper,
+  '/api/bg-wallpaper': saveBgWallpaper,
+  '/api/pet-image': savePetImage,
+};
 const UI_HTML = createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEASES_URL, versionRoute: VERSION_ROUTE,
-  updateRoute: UPDATE_ROUTE, diagnosticSystem, desktopPet: petSupported });
+  updateRoute: UPDATE_ROUTE, diagnosticSystem, desktopPet: petSupported, composer: composerFeatures,
+  routes: assetRoutes, quotaExporter });
 
 const rememberCloudTelemetry = cloudTelemetryStore.set;
 export { inspectConversation, inspectUsage, readBgWallpaper, readInputPet, readLaunchPanel, saveBgWallpaper, saveLaunchWallpaper, savePetImage, UI_HTML, parseGenRow, parseUsageRow, readConversationSnapshot, readConversationTimeline, readConversationUsage, rememberCloudTelemetry };
@@ -860,9 +892,7 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
     void deckInjector?.tick?.();
     return prefs;
   }, 'POST');
-  app.api('/api/launch-wallpaper', (data) => saveLaunchWallpaper(data), 'POST');
-  app.api('/api/bg-wallpaper', (data) => saveBgWallpaper(data), 'POST');
-  app.api('/api/pet-image', (data) => savePetImage(data), 'POST');
+  for (const [route, handler] of Object.entries(assetRoutes)) app.api(route, handler, 'POST');
   app.api(VERSION_ROUTE, async data => {
     const res = await checkVersion(data?.mode);
     if (data?.mode === 'auto' || data?.mode === 'manual') {
@@ -902,17 +932,14 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     onCloudTelemetry: rememberCloudTelemetry,
     onStatus: state => cdpNotice.observe(state),
     onActivityState: active => { deckPageActive = active === true; syncQuotaActivity(); },
+    onResetActivity: visible => {
+      if (resetFeedEnabled()) void resetFeed.refresh({ visible });
+    },
     onManualQuotaRefresh: () => quotaScheduler.requestManualRefresh(),
     onEffortSettingsPatch: patch => settingsStore.update(patch),
     onBubbleColorPatch: patches => bubbleColorStore.applyPatches(patches),
-    readBubbleColors: convId => bubbleColorStore.readConversation(convId),
-    readDefaultBubbleColor: () => { const s = settingsStore.read(); return s.customBubbleColorEnabled ? (s.themeColor || 'blue') : 'none'; },
-    readTimeline,
-    sideChatEnabled: () => settingsStore.read().showSideChatCapsules === true,
-    readLaunchPanel,
-    readBgWallpaper,
+    ...composerFeatures,
     readUsageData,
-    readInputPet,
     readUpdateState,
     onUpdateAction: handleUpdateAction,
   });

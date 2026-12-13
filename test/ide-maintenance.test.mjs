@@ -42,6 +42,16 @@ test('a missing listing is not reported as current; native local installation re
   assert.equal((await m.checkUpdates({ manual: true })).reason, 'notListed'); assert.match(h.calls[0][1], /Could not confirm/);
   await m.installVsix(); assert.deepEqual(h.calls[1], ['command', 'workbench.extensions.action.installVSIX']);
 });
+test('VS Code maintenance cannot reach Open VSX or shortcut repair, but allows native VSIX installs', async () => {
+  const h = harness(true), m = h.make({ standalone: false, fetchImpl() { assert.fail('unexpected Open VSX request'); } });
+  assert.deepEqual(await m.checkUpdates(), { status: 'unsupported' });
+  assert.deepEqual(await m.checkUpdates({ manual: true }), { status: 'unsupported' });
+  assert.deepEqual(await m.repairShortcuts(), { status: 'unsupported' });
+  ['missing','missing','missing'].forEach(m.observeCdp);
+  assert.equal(h.calls[0].length, 2, 'lost-connection notice has no shortcut repair action');
+  await m.installVsix();
+  assert.deepEqual(h.calls[1], ['command', 'workbench.extensions.action.installVSIX']);
+});
 test('Windows repair modifies only exact IDE target in isolated shortcut fixture', { skip: process.platform !== 'win32' }, async t => {
   const root = mkdtempSync(join(tmpdir(), 'capsule-maint-')); t.after(() => rmSync(root, { recursive: true, force: true }));
   const ide = join(root, 'Antigravity IDE.exe'), app = join(root, 'Antigravity.exe'), links = join(root, 'links'); mkdirSync(links);

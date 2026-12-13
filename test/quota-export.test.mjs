@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { buildQuotaExport, createQuotaExporter } from '../agy-capsule/sidecars/agy_capsule/quota_export.mjs';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
 import { createSidebarHtml } from '../agy-capsule/sidecars/agy_capsule/sidebar_ui.mjs';
+import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
 import { createPresentation } from '../agy-capsule/sidecars/agy_capsule/ui.mjs';
 
 const NOW = 1_800_000_000_000;
@@ -26,8 +27,7 @@ test('export settings are boolean, default off, translated, and desktop-only in 
   assert.equal(DEFAULT_SETTINGS.exportQuotaJson, false);
   assert.equal(normalizeSettings({ exportQuotaJson: 'true' }).exportQuotaJson, false);
   assert.equal(normalizeSettings({ exportQuotaJson: true }).exportQuotaJson, true);
-  const html = createSidebarHtml({ version: 'test' });
-  assert.match(html, /<input id="setting-export-quota-json" name="exportQuotaJson" type="checkbox" aria-describedby=/);
+  assert.match(UI_HTML, /<input id="setting-export-quota-json" name="exportQuotaJson" type="checkbox" aria-describedby=/);
   assert.doesNotMatch(createSidebarHtml({ version: 'test', ide: { nonce: 'test', bridge() {} } }), /<input id="setting-export-quota-json"/);
   for (const t of Object.values(createPresentation().dictionaries)) {
     assert.ok(t.exportQuotaJson);

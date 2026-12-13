@@ -349,6 +349,16 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       effortEl.textContent = ' ' + match[2];
       textWrap.append(nameEl, effortEl);
     }
+    if (root.querySelector('.dk-vscode-row')) {
+      const name = textWrap.querySelector('.dk-mp-name') || textWrap;
+      const prefix = name.textContent.match(/^(?:Gemini|Claude)(?:\s+\d+(?:\.\d+)*)?\s+(?=\S)/i);
+      if (prefix) {
+        const brand = document.createElement('span');
+        brand.className = 'dk-mp-prefix';
+        brand.textContent = prefix[0];
+        name.replaceChildren(brand, name.textContent.slice(prefix[0].length));
+      }
+    }
     el.replaceChildren(textWrap);
     if (leadingIcon) el.insertAdjacentHTML('afterbegin', leadingIcon);
     el.insertAdjacentHTML('beforeend', SVG_DOWN);

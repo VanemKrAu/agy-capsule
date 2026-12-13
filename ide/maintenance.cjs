@@ -121,13 +121,14 @@ async function repairIdeShortcuts({ executablePath, execFileImpl = execFile, pla
   });
 }
 
-function createMaintenance({ vscode, context, getPrefs = () => ({}), executablePath, fetchImpl, now = Date.now } = {}) {
+function createMaintenance({ vscode, context, getPrefs = () => ({}), executablePath, fetchImpl, now = Date.now, standalone = true } = {}) {
   const zh = vscode.env.language.toLowerCase().startsWith('zh');
   const text = (en, cn) => zh ? cn : en;
   let checked, checkedAt = 0, checking, notified = false, failures = 0, disposed = false, announcedVersion;
   let everOk = context.globalState.get('agyCapsule.cdpEverOk', false);
   const installVsix = () => vscode.commands.executeCommand('workbench.extensions.action.installVSIX');
   async function repairShortcuts() {
+    if (!standalone) return { status: 'unsupported' };
     const result = await repairIdeShortcuts({ executablePath: executablePath || resolve(vscode.env.appRoot, '..', '..', 'Antigravity IDE.exe') });
     const message = result.manualAddress ? text('An IDE shortcut already binds debugging to a non-loopback address. It was not changed and no debugging port was added. Change its --remote-debugging-address to 127.0.0.1 manually, then retry.', 'IDE 快捷方式已有非本机调试绑定地址。未改动该快捷方式，也未补调试端口。请先手动把 --remote-debugging-address 调整为 127.0.0.1，再重试。') : result.status === 'ok'
       ? text(`IDE shortcuts checked: ${result.total}; updated: ${result.updated}. Quit and reopen IDE from the shortcut to enable input capsules.`, `已检查 ${result.total} 个 IDE 快捷方式，补齐 ${result.updated} 个。完全退出 IDE 后从快捷方式重开即可恢复输入框胶囊。`)
@@ -143,6 +144,7 @@ function createMaintenance({ vscode, context, getPrefs = () => ({}), executableP
     return checked;
   }
   async function checkUpdates({ manual = false } = {}) {
+    if (!standalone) return { status: 'unsupported' };
     if (!manual && (getPrefs().notifyUpdates === false || (vscode.ExtensionMode?.Test !== undefined && context.extensionMode === vscode.ExtensionMode.Test))) return null;
     const result = await loadUpdate(manual);
     if (disposed || (!manual && (result.status !== 'available' || announcedVersion === result.version))) return result;
@@ -180,7 +182,7 @@ function createMaintenance({ vscode, context, getPrefs = () => ({}), executableP
     if (++failures < 3 || !everOk || notified || getPrefs().notifyCdpRestart === false) return;
     notified = true;
     const fix = text('Repair IDE shortcut', '修复 IDE 快捷方式');
-    void vscode.window.showInformationMessage(text('agy-capsule: IDE input capsules lost their local debugging connection. Sidebar statistics remain available.', 'agy-capsule：IDE 输入框胶囊的本机调试连接已断开，侧栏统计仍可使用。'), ...(process.platform === 'win32' ? [fix] : [])).then(action => { if (!disposed && action === fix) return repairShortcuts(); });
+    void vscode.window.showInformationMessage(text('agy-capsule: Input capsules lost their local debugging connection. Sidebar statistics remain available.', 'agy-capsule：输入框胶囊的本机调试连接已断开，侧栏统计仍可使用。'), ...(standalone && process.platform === 'win32' ? [fix] : [])).then(action => { if (!disposed && action === fix) return repairShortcuts(); });
   }
   return { observeCdp, checkUpdates, installVsix, repairShortcuts, dispose() { disposed = true; } };
 }

@@ -77,6 +77,31 @@ async function diskManifest(root, path) {
   }
 }
 
+function preserveInstalledLauncher(sidecar, installedSidecar) {
+  const { command, args, env } = installedSidecar || {};
+  if (typeof command !== 'string') return false;
+  const isWin = win32.isAbsolute(command) && win32.parse(command).root.length > 1;
+  const isPosix = !isWin && posix.isAbsolute(command) && !command.startsWith('//') && !command.includes('\\');
+  if (!isWin && !isPosix) return false;
+
+  const base = (isWin ? win32 : posix).basename(command);
+  const isCustomNode = isWin ? base.toLowerCase() === 'node.exe' : base === 'node';
+  if (isCustomNode) {
+    sidecar.command = command;
+    return true;
+  }
+  const isElectron = isWin
+    ? base.toLowerCase() === 'antigravity.exe'
+    : ['antigravity', 'electron'].includes(base.toLowerCase());
+  if (isElectron && env?.ELECTRON_RUN_AS_NODE === '1' && typeof args?.[0] === 'string' && args[0].startsWith('--import=file:')) {
+    sidecar.command = command;
+    sidecar.args = [args[0], ...sidecar.args];
+    sidecar.env = { ...sidecar.env, ELECTRON_RUN_AS_NODE: '1' };
+    return true;
+  }
+  return false;
+}
+
 function prepareRelease(files, version, installedSidecar) {
   if (required.some(path => !files.get(path)?.length)) throw new UpdateError('incomplete');
   let manifest, sidecar;
@@ -95,22 +120,11 @@ function prepareRelease(files, version, installedSidecar) {
       if (!files.get(posix.normalize(posix.join(posix.dirname(path), target)))?.length) throw new UpdateError('incomplete');
     }
   }
-  // Keep the installed Windows launcher when it uses an explicit Node path
-  // or the installer's direct Electron bootstrap.
-  const { command, args, env } = installedSidecar || {};
-  if (typeof command !== 'string' || !win32.isAbsolute(command)) return;
-  const executable = win32.basename(command).toLowerCase();
-  if (executable === 'node.exe' && win32.parse(command).root.length > 1) {
-    sidecar.command = command;
-  } else if (executable === 'antigravity.exe'
-      && env?.ELECTRON_RUN_AS_NODE === '1' && typeof args?.[0] === 'string' && args[0].startsWith('--import=file:')) {
-    sidecar.command = command;
-    sidecar.args = [args[0], ...sidecar.args];
-    sidecar.env = { ...sidecar.env, ELECTRON_RUN_AS_NODE: '1' };
-  } else {
-    return;
+  // Keep the installed launcher when it uses an explicit Node path
+  // or a direct Electron bootstrap.
+  if (preserveInstalledLauncher(sidecar, installedSidecar)) {
+    files.set(sidecarManifest, Buffer.from(JSON.stringify(sidecar, null, 2) + '\n'));
   }
-  files.set(sidecarManifest, Buffer.from(JSON.stringify(sidecar, null, 2) + '\n'));
 }
 
 async function replaceRuntime(root, stage, backup, currentVersion, move) {

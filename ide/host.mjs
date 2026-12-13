@@ -5,6 +5,8 @@ import { createSqliteSnapshotCache } from '../agy-capsule/sidecars/agy_capsule/s
 import { parsePbMap } from '../agy-capsule/sidecars/agy_capsule/conversation_db.mjs';
 export { userBillingMode, quotaAvailability, readComposerBilling } from './billing.mjs';
 
+export const isVisualStudioCode = env => ['vscode', 'vscode-insiders'].includes(env.uriScheme);
+
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 const first = (map, field) => map.get(field)?.[0];
 const unpack = bytes => parsePbMap(Buffer.isBuffer(bytes) ? bytes : Buffer.alloc(0));

@@ -4,7 +4,9 @@
 
 Context usage, multi-model quotas, cache status and generation speed in the Antigravity composer footer. Hover a capsule to see its panel; click it to pin the panel open. Also includes a customizable model menu, usage history, conversation timeline, launch panel and pets.
 
-Using the **standalone Antigravity IDE**? Install `agy-capsule-ide` from the IDE's Extensions view, or find it on [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/). See the [IDE extension guide](./ide/README.md) for its composer capsules, installation and supported features. The rest of this page describes the desktop App.
+**VS Code Preview**: [Download the 0.2.12 VSIX](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix) and follow the [launch instructions](./ide/README.md#vs-code-desktop). Desktop updates do not install the extension.
+
+Using **standalone Antigravity IDE** or **Google Antigravity in VS Code**? Both use the same `agy-capsule-ide` extension. See the [installation guide](./ide/README.md), or use [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) for Standalone. The rest of this page describes the desktop App.
 
 <p align="center">
   <img src="assets/readme/hero.gif" width="100%" alt="Hovering the context, quota and request-failure capsules in turn to open their panels" />
@@ -60,6 +62,8 @@ Shows the remaining 5-hour and weekly quotas and their reset countdowns for the 
 ☑ **Highlight active model**: Highlights the pool of the selected model and dims the others.
 
 ☑ **Hide absent quota windows**: Hides any 5-hour or weekly window not returned by the host. A measured 0% remaining quota is still shown.
+
+☐ **Show Gemini reset updates** (desktop, off by default): Enable under Settings → Quota to see hints, scheduled resets and announcements from [Gemini Resets](https://gemini-resets.com/?ref=gh-agy-capsule) at the top of the quota panel. Updates are fetched while the window is active. Click the capsule to pin the panel, then click an update to open the original post. Turning off **Source link** hides only the site link. Hints are third-party predictions; use the quota readings to check your own balance. No account or quota data is sent. Thanks to @legitimate-apps for [#46](https://github.com/Lumidarin/agy-capsule/issues/46).
 
 ☐ **Export quota JSON for external tools** (desktop, off by default): Enabling immediately exports an existing successful snapshot, retaining its original observation time; if none exists, it waits for the next normal refresh. Existing successful quota refreshes atomically write the measured 5h / Week used percentages, known reset times, and observation timestamps for the available pools to `~/.gemini/config/agy-capsule/quota-export.json` (Windows: `%USERPROFILE%\.gemini\config\agy-capsule\quota-export.json`). No extra polls, requests, account details or uploads. Missing or failed observations do not advance the previous snapshot's timestamp. Turning the option off removes the export file. Select it under AI usage / Custom (JSON file) in [Mac Island & Dock](https://island.caliberda.com.br/ai/mac-island-help.md) 3.3+. When Antigravity is inactive or closed, the snapshot can be stale; a HUD may infer a reset without a fresh observation. Also disable that HUD source when turning the export off. Thanks to @ffainy for [Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36).
 

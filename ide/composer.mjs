@@ -50,7 +50,7 @@ function readWorkbenchWindow(target) {
 
 // Only trust the origin announced by Google's extension in THIS window's
 // extension-host log, not whichever loopback page happened to open last.
-export function ideComposerSession(logPath, workspaceUris) {
+export function ideComposerSession(logPath, workspaceUris, { vscodeHost = false } = {}) {
   const extHost = dirname(logPath);
   const expectedWindow = Number(logPath.match(/(?:^|[\\/])window(\d+)[\\/]exthost(?:[\\/]|$)/i)?.[1]);
   const knownWindows = new Map();
@@ -81,9 +81,12 @@ export function ideComposerSession(logPath, workspaceUris) {
       // Re-read folders after add/remove operations in a multi-root workspace.
       // Array callers remain supported, but the IDE adapter uses a provider.
       const currentUris = typeof workspaceUris === 'function' ? workspaceUris() : workspaceUris;
-      return url.protocol === 'http:' && url.hostname === '127.0.0.1' &&
-        q.get('extensionView') === 'true' && q.get('hostVariant') === 'antigravity-ide' &&
-        q.get('extensionVariant') === 'vs-code' && (currentUris?.length ? currentUris.includes(uri) : uri === '');
+      if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.username || url.password ||
+        q.get('extensionView') !== 'true' || q.get('extensionVariant') !== 'vs-code') return false;
+      // Google's sidebar sends the first folder in VS Code, even in multi-root windows.
+      return vscodeHost
+        ? !q.has('hostVariant') && (currentUris?.length ? uri.startsWith('file:') && uri === currentUris[0] : !q.has('workspaceUri'))
+        : q.get('hostVariant') === 'antigravity-ide' && (currentUris?.length ? currentUris.includes(uri) : uri === '');
     },
     async filterWindowTargets(candidates, allTargets, wsOrigin) {
       if (!Number.isSafeInteger(expectedWindow) || expectedWindow <= 0 || !URL.canParse(wsOrigin)) return [];
@@ -98,6 +101,8 @@ export function ideComposerSession(logPath, workspaceUris) {
         const url = new URL(wrapper.url);
         if (url.protocol !== 'vscode-webview:' || !url.hostname || url.pathname !== '/index.html' ||
           !isWorkbench(top) || !socketMatches(top, endpoint.origin)) return null;
+        if (vscodeHost && (url.searchParams.get('extensionId') !== 'google.google-antigravity' ||
+          url.searchParams.get('purpose') !== 'webviewView')) return null;
         const key = endpoint.origin + '/' + top.id;
         active.add(key);
         let number = knownWindows.get(key);
@@ -109,7 +114,9 @@ export function ideComposerSession(logPath, workspaceUris) {
         return number === expectedWindow ? candidate : null;
       }));
       for (const key of knownWindows.keys()) if (!active.has(key)) knownWindows.delete(key);
-      return matching.filter(Boolean);
+      const verified = matching.filter(Boolean);
+      // The official VS Code extension contributes exactly one webview view.
+      return vscodeHost && verified.length !== 1 ? [] : verified;
     },
   };
 }

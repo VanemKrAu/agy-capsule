@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { parseQuotaScreen, readUsage, createCliQuotaReader } = createRequire(import.meta.url)('../ide/cli_quota.cjs');
+import { join } from 'node:path';
+const { parseQuotaScreen, readUsage, createCliQuotaReader, loadTerminalModules } = createRequire(import.meta.url)('../ide/cli_quota.cjs');
+
+test('VS Code loads the terminal bindings from Electron ASAR when not loose on disk', () => {
+  const app = join('fixture', 'app'), pty = {}, Terminal = class {};
+  const modules = new Map([[join(app, 'node_modules.asar', 'node-pty'), pty],
+    [join(app, 'node_modules.asar', '@xterm/headless'), { Terminal }]]);
+  const load = path => {
+    if (modules.has(path)) return modules.get(path);
+    throw Object.assign(new Error('not installed loose'), { code: 'MODULE_NOT_FOUND' });
+  };
+  assert.deepEqual(loadTerminalModules(app, load), { pty, Terminal });
+});
 
 const screen = `Models & Quota
 Gemini Models

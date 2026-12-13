@@ -4,7 +4,9 @@
 
 在 Antigravity 输入框底栏显示上下文占用、多模型配额、缓存状态和生成速度，悬停胶囊即可查看面板详情，点击胶囊即可固定面板。还支持可自定义的模型菜单、用量统计、对话时间轴、启动面板和桌宠。
 
-使用的是 **Antigravity IDE 独立编辑器**？可直接在 IDE 的扩展面板搜索 `agy-capsule-ide` 安装，或到 [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) 查看。详见 [IDE 版安装与功能](./ide/README.md)，以及 [App 与 IDE 的差异](./docs/ide-preview.md)。下文介绍桌面 App 版。
+**VS Code 预览版**：[下载 0.2.12 VSIX](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix)，按[启动说明](./ide/README.md#vs-code-桌面版)开启侧栏胶囊。桌面版更新不会自动安装扩展。
+
+使用的是 **Antigravity IDE 独立编辑器** 或 **VS Code 的 Google Antigravity 侧栏**？两者共用 `agy-capsule-ide`，见 [安装与使用](./ide/README.md)。独立 IDE 也可通过 [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) 安装。下文介绍桌面 App 版。
 
 <p align="center">
   <img src="assets/readme/hero.gif" width="100%" alt="依次悬停上下文、配额和请求失败胶囊（无鼠标），弹出对应面板" />
@@ -61,7 +63,9 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 ☑ **隐藏不存在的配额窗口**：若宿主未返回某个额度池的 5 小时或每周额度，则隐藏该窗口；实测剩余 0% 仍会显示。
 
-☐ **导出配额 JSON 供外部工具使用**（桌面版，默认关闭）：开启时若已有成功缓存，立即导出该快照（保留原始测量时间）；否则等待下一次正常刷新。之后，在原有额度刷新成功时将各额度池最近一次测得的 5h / Week 已用百分比、已知重置时间与更新时间原子写入 `~/.gemini/config/agy-capsule/quota-export.json`（Windows：`%USERPROFILE%\.gemini\config\agy-capsule\quota-export.json`）。不新增轮询、网络请求或账号信息，不上传文件。配额未返回或读取失败时不会把上次快照冒充新数据；关闭后移除导出文件。可在 [Mac Island & Dock](https://island.caliberda.com.br/ai/mac-island-help.md) 3.3+ 的 AI usage / Custom (JSON file) 中选择该文件。Antigravity 不活跃或退出时，JSON 可能陈旧；HUD 可能自行按重置时间推算额度，并非实时查询。关闭导出后也请关闭 HUD 的该数据源。感谢 @ffainy 的 [Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36) 建议。
+☑ **显示 Gemini 重置动态**：在额度面板查看 [Gemini Resets](https://gemini-resets.com/zh-CN?ref=gh-agy-capsule) 的重置迹象、预告和公告，可打开原帖。
+
+☑ **导出配额 JSON 供外部工具使用**：刷新成功后将各额度池的用量和重置时间写入用户目录下的 `.gemini/config/agy-capsule/quota-export.json`，供外部工具读取。
 
 ## 报错与首字等待提醒
 
@@ -304,6 +308,7 @@ node --test "test/*.test.mjs"
 9. **感谢 @ffainy ([Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36))**：为第三方桌面 HUD 导出配额 JSON 的建议。
 10. **感谢 @kj1534 ([PR #42](https://github.com/Lumidarin/agy-capsule/pull/42))**：修复用户目录或插件父目录含目录链接时的一键更新问题。
 11. **感谢 @ebrong ([PR #43](https://github.com/Lumidarin/agy-capsule/pull/43))**：为更新胶囊增加独立开关。
+12. **感谢 @legitimate-apps ([Issue #46](https://github.com/Lumidarin/agy-capsule/issues/46))**：在额度面板显示 Gemini 重置动态的建议。
 
 ### 第三方项目
 

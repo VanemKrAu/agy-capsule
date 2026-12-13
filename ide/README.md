@@ -1,10 +1,28 @@
 > 中文请往下划 · Chinese version below
 
-# agy-capsule · Antigravity IDE
+# agy-capsule · Antigravity IDE and VS Code
 
-For **Antigravity IDE (the Standalone editor) 2.8.0**. The desktop App's install script does not install this extension.
+One extension (`lumidarin.agy-capsule-ide`) for **Antigravity IDE (Standalone) 2.8.0** and **VS Code Desktop / Insiders with the official Google Antigravity extension**. The desktop App's install script does not install it.
 
-**Most users:** search for `agy-capsule-ide` in the IDE's Extensions view and install it ([Open VSX page](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/)), then continue with step 3.
+The Settings tab shows features supported by the current host. Desktop-only controls such as the launch panel, wallpapers, pets, chat timeline and bubble colors do not appear in either IDE.
+
+### VS Code Desktop
+
+Capsules occupy their own row above the model controls, even in narrow sidebars.
+
+1. Install and sign in to **Google Antigravity** (`google.google-antigravity`). Install [the Preview VSIX](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix) with **Extensions: Install from VSIX…**. Update this preview manually via GitHub Releases. It does not check Open VSX or edit launch shortcuts.
+2. Save your work and fully quit VS Code. Start it with a loopback-only dynamic debugging port. On Windows (Stable):
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" --remote-debugging-address=127.0.0.1 --remote-debugging-port=0
+   ```
+
+   For Insiders, use its `Code - Insiders.exe` instead; on macOS/Linux use your installed `code` or `code-insiders` launcher with the same arguments.
+3. Open the official Antigravity sidebar for the composer capsules, model picker and effort slider. Open **agy-capsule: Show Details** for the separate statistics and settings view. Without the debugging port, history, settings and manual CLI quota are still available. Use **agy-capsule: Select Conversation** to display a specific local conversation; the VS Code pin lasts for this window session. A shared workspace's last-selected chat does not identify the active chat of either window. Remote workspace chat injection is not supported.
+
+### Standalone Antigravity IDE
+
+Search for `agy-capsule-ide` in the IDE's Extensions view and install it ([Open VSX page](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/)), then continue with step 3 below.
 
 **Building it yourself:**
 
@@ -12,7 +30,7 @@ For **Antigravity IDE (the Standalone editor) 2.8.0**. The desktop App's install
 2. In the IDE, run **Extensions: Install from VSIX…** and pick the generated package, or run:
 
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\Antigravity IDE\bin\antigravity-ide.cmd" --install-extension .\dist\agy-capsule-ide-0.2.5.vsix --force
+   & "$env:LOCALAPPDATA\Programs\Antigravity IDE\bin\antigravity-ide.cmd" --install-extension .\dist\agy-capsule-ide-0.2.12.vsix --force
    ```
 
 3. Quit the IDE completely, then start it once with these arguments (a Windows Start-menu shortcut can keep them too):
@@ -21,7 +39,7 @@ For **Antigravity IDE (the Standalone editor) 2.8.0**. The desktop App's install
    & "$env:LOCALAPPDATA\Programs\Antigravity IDE\Antigravity IDE.exe" --remote-debugging-address=127.0.0.1 --remote-debugging-port=0
    ```
 
-Look at the **bottom edge of the chat composer, next to the model picker**, for context usage and generation speed. Hover for details, click to pin, click again or press Esc to close. A new conversation with no measured values never borrows the previous one's data, and the numbers in the composer always follow their own conversation. The second capsule reads the IDE's native quota panel: the clock is the remaining 5-hour quota and the calendar is the remaining weekly quota. Click it for each quota pool and its reset countdown; windows that do not exist are hidden, and an exhausted one shows 0%. The third, alert capsule stays hidden until a request fails or the wait for the first token passes the threshold. The 5-hour and weekly values show the percentages returned by the host. If reading drops out briefly, the last successful value is kept and its age is shown in the details; it refreshes automatically once reading recovers. A stale value is kept for at most two minutes, and is hidden immediately when the host explicitly returns an empty list.
+Look at the **bottom edge of the chat composer, next to the model picker**, for context usage and generation speed. Hover for details, click to pin, click again or press Esc to close. A new conversation with no measured values never borrows the previous one's data, and the numbers in the composer always follow their own conversation. The second capsule reads the IDE's native quota panel: the clock is the remaining 5-hour quota and the calendar is the remaining weekly quota. Click it for each quota pool and its reset countdown; windows that do not exist are hidden, and an exhausted one shows 0%. The third, alert capsule stays hidden until a request fails or the wait for the first token passes the threshold. The 5-hour and weekly values show the percentages returned by the host. If reading drops out briefly, the last successful value is kept and its age is shown in the details; it refreshes automatically once reading recovers. The last successful sample is marked stale after a failed read or ten minutes without a new sample. An explicit empty list clears it immediately.
 
 By default only the **composer capsules** are shown: starting up, reloading, pinning a past conversation or a brief disconnect never makes duplicate readings flash in the window's status bar. The side panel still works without a debugging port. Only an explicit `agyCapsule.location = statusBar` switches to the window status bar. Composer mode only matches the Google chat page of the current window and workspace in the local IDE.
 
@@ -40,11 +58,29 @@ By default only the **composer capsules** are shown: starting up, reloading, pin
 
 ---
 
-# agy-capsule · Antigravity IDE（中文）
+# agy-capsule · Antigravity IDE 与 VS Code
 
-适用于 **Antigravity IDE（Standalone 独立编辑器）2.8.0**。桌面 App 的安装脚本不安装这个扩展。
+同一个扩展（`lumidarin.agy-capsule-ide`）适用于 **Antigravity IDE（Standalone 独立编辑器）2.8.0** 和 **装有官方 Google Antigravity 扩展的 VS Code 桌面版 / Insiders**。桌面 App 的安装脚本不安装这个扩展。
 
-**普通用户**：在 IDE 的扩展面板搜索 `agy-capsule-ide` 安装（[Open VSX 页面](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/)），然后跳到第 3 步。
+设置页只显示当前宿主支持的功能。启动面板、壁纸、桌宠、聊天时间线和气泡配色等桌面 App 专属设置，不会出现在这两个 IDE 里。
+
+### VS Code 桌面版
+
+胶囊在输入框内独占一行，位于模型工具栏上方。侧栏变窄时优先保留上下文和配额。
+
+1. 安装并登录 **Google Antigravity**（`google.google-antigravity`），再通过 **扩展: 从 VSIX 安装…** 安装[预览包](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix)。预览版通过 GitHub Releases 手动更新，不会检查 Open VSX，也不会改快捷方式。
+2. 保存工作并完全退出 VS Code，再用仅监听本机的动态调试端口启动。Windows 稳定版命令：
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" --remote-debugging-address=127.0.0.1 --remote-debugging-port=0
+   ```
+
+   Insiders 将启动程序换成实际安装位置的 `Code - Insiders.exe`；macOS/Linux 可给已安装的 `code` 或 `code-insiders` 启动器加同样的参数。
+3. 在官方 Antigravity 侧栏看输入框胶囊、模型菜单和思考强度滑条。执行 **agy-capsule: Show Details** 打开独立的统计和设置侧栏。**不开调试端口**也能看历史统计、改设置、手动读取 CLI 额度；用 **agy-capsule: Select Conversation** 显式选一条本地会话。VS Code 的固定选择只在当前窗口会话有效；同一工作区的「上次选中」不能代表两个窗口各自的会话。暂不支持远程工作区聊天注入。
+
+### Antigravity IDE 独立编辑器
+
+在 IDE 的扩展面板搜索 `agy-capsule-ide` 安装（[Open VSX 页面](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/)），然后跳到下面的第 3 步。
 
 **自行打包**：
 
@@ -52,7 +88,7 @@ By default only the **composer capsules** are shown: starting up, reloading, pin
 2. 用 IDE 的 **Extensions: Install from VSIX…** 选择生成的安装包，或运行：
 
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\Antigravity IDE\bin\antigravity-ide.cmd" --install-extension .\dist\agy-capsule-ide-0.2.5.vsix --force
+   & "$env:LOCALAPPDATA\Programs\Antigravity IDE\bin\antigravity-ide.cmd" --install-extension .\dist\agy-capsule-ide-0.2.12.vsix --force
    ```
 
 3. 完全退出 IDE，再用下列参数启动一次（Windows 开始菜单快捷方式也可保留这两个参数）：
@@ -61,7 +97,7 @@ By default only the **composer capsules** are shown: starting up, reloading, pin
    & "$env:LOCALAPPDATA\Programs\Antigravity IDE\Antigravity IDE.exe" --remote-debugging-address=127.0.0.1 --remote-debugging-port=0
    ```
 
-在对话**输入框底边、模型选择器旁**查看上下文占比和生成速度。悬停看明细，点击固定，再点或按 Esc 收起；新对话没有实测值时不会借用上一条的数据。输入框里的数字始终跟随它自己的对话。第二颗胶囊读取 IDE 原生额度面板的数据：时钟表示 5 小时剩余额度，日历表示每周剩余额度。点击查看各额度池和重置倒计时；没有的窗口不显示，耗尽则显示 0%。第三颗告警胶囊平时隐藏，请求失败或首字等待超过阈值时才出现。5 小时和每周分别显示宿主返回的百分比。临时断读时保留上次成功读数，详情标明更新时间；恢复后自动刷新。旧值最多保留两分钟，宿主明确返回空列表时立即隐藏。
+在对话**输入框底边、模型选择器旁**查看上下文占比和生成速度。悬停看明细，点击固定，再点或按 Esc 收起；新对话没有实测值时不会借用上一条的数据。输入框里的数字始终跟随它自己的对话。第二颗胶囊读取 IDE 原生额度面板的数据：时钟表示 5 小时剩余额度，日历表示每周剩余额度。点击查看各额度池和重置倒计时；没有的窗口不显示，耗尽则显示 0%。第三颗告警胶囊平时隐藏，请求失败或首字等待超过阈值时才出现。5 小时和每周分别显示宿主返回的百分比。临时断读时保留上次成功读数，详情标明更新时间；恢复后自动刷新。读失败或十分钟没有新样本时标记为旧值；宿主明确返回空列表时立即清除。
 
 默认只显示**输入框胶囊**：启动、重载、固定历史对话或暂时断连都不会让窗口底栏闪出重复读数。没有调试端口时左侧面板仍可使用。只有显式设置 `agyCapsule.location = statusBar` 才会改用窗口状态栏。输入框模式仅匹配本机 IDE 中当前窗口、当前工作区的 Google 聊天页面。
 

@@ -8,6 +8,17 @@ const clean = line => line.replace(/[│┃╭╮╰╯┌┐└┘─━]/g, ' 
 const gate = text => /(?:do you |can you )?trust (?:this|the files|the authors)|sign in to continue|choose.{0,30}(?:login|sign.in)|select.{0,20}(?:account|authentication)|press enter to (?:login|sign in)|permission required/i.test(text);
 const completion = text => /^\s*(?:[>❯❱]\s*)?\/usage\s+(?:View |Show |Check )?(?:model quota usage|your (?:quota|usage)|resource consumption)/im.test(text);
 
+function loadTerminalModules(appRoot, load = require) {
+  const bundled = name => {
+    try { return load(join(appRoot, 'node_modules', name)); }
+    catch (error) {
+      if (error.code !== 'MODULE_NOT_FOUND') throw error;
+      return load(join(appRoot, 'node_modules.asar', name));
+    }
+  };
+  return { pty: bundled('node-pty'), Terminal: bundled('@xterm/headless').Terminal };
+}
+
 // Parse only labelled windows. In particular, a disabled window without a
 // numeric percentage is NOT equivalent to 0% or 100%.
 function parseQuotaScreen(text, now = Date.now()) {
@@ -101,7 +112,7 @@ function createCliQuotaReader({ appRoot, cliPath, cwd = homedir(), env = process
         const exe = cliPath || (process.platform === 'win32' ? join(env.LOCALAPPDATA || '', 'agy', 'bin', 'agy.exe') : 'agy');
         if (process.platform === 'win32' && !existsSync(exe) && !dependencies) return { status: 'error', reason: 'cli-not-installed', source: SOURCE };
         let modules;
-        try { modules = dependencies || { pty: require(join(appRoot, 'node_modules', 'node-pty')), Terminal: require(join(appRoot, 'node_modules', '@xterm', 'headless')).Terminal }; }
+        try { modules = dependencies || loadTerminalModules(appRoot); }
         catch { return { status: 'error', reason: 'terminal-runtime-unavailable', source: SOURCE }; }
         try { cached = await readUsage({ ...modules, cliPath: exe, cwd, env, now, signal: abort.signal }); return cached; }
         catch (err) { return { status: 'error', reason: err.reason || 'cli-unavailable', source: SOURCE }; }
@@ -113,4 +124,4 @@ function createCliQuotaReader({ appRoot, cliPath, cwd = homedir(), env = process
   };
 }
 
-module.exports = { createCliQuotaReader, parseQuotaScreen, readUsage };
+module.exports = { createCliQuotaReader, loadTerminalModules, parseQuotaScreen, readUsage };

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activeId, windowId, conversationPath, modelQuotas } from '../ide/host.mjs';
+import { createSidebarHtml } from '../agy-capsule/sidecars/agy_capsule/sidebar_ui.mjs';
+import { UI_HTML } from '../agy-capsule/sidecars/agy_capsule/server.mjs';
 
 const vi = n => n < 128 ? [n] : [128 | (n & 127), ...vi(n >>> 7)];
 const field = (key, val) => Buffer.concat([Buffer.from([...vi(key * 8 + 2), ...vi(val.length)]), Buffer.from(val)]);
@@ -23,6 +25,21 @@ test('IDE model quota preserves measured zero and ignores missing percentages', 
     { label: 'A', percent: 63, reset: null }, { label: 'B', percent: 0, reset: null },
   ]);
   assert.deepEqual(modelQuotas(''), []);
+});
+
+test('settings cards follow registered features even inside an IDE webview', () => {
+  const noop = () => {};
+  const render = (composer, routes = {}) => createSidebarHtml({ version: 'test', ide: { nonce: 'test', bridge: noop }, composer, routes });
+  const hooks = { sideChatEnabled: noop, readLaunchPanel: noop };
+  const base = render(hooks, { '/api/ide/install': noop });
+  assert.match(base, /<input id="setting-side-chat-capsules"/);
+  assert.match(base, /<button type="button" data-ide-action="install"/);
+  assert.doesNotMatch(base, /<input id="setting-launch-panel"|<button type="button" data-ide-action="(?:check|updates|repair)"/);
+  assert.match(render(hooks, { '/api/launch-wallpaper': noop }), /<input id="setting-launch-panel"/);
+  assert.doesNotMatch(render({}, { '/api/launch-wallpaper': noop }), /<input id="setting-launch-panel"/);
+  for (const id of ['timeline', 'launch-panel', 'bg-wallpaper', 'input-pet', 'custom-bubble-color']) {
+    assert.ok(UI_HTML.includes('<input id="setting-' + id + '"'), id + ' remains available in the desktop App');
+  }
 });
 import { ideComposerSession } from '../ide/composer.mjs';
 import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';

@@ -18,7 +18,7 @@ test('composer mode never shows the status item, even at reload, with a pin or m
       onDidChangeWorkspaceFolders: sub, onDidChangeConfiguration(fn) { change = fn; return sub(); } },
     window: { state: { focused: true }, createStatusBarItem: () => ({ ...sub(), show() { shows++; }, hide() { hides++; } }),
       registerWebviewViewProvider: sub, onDidChangeWindowState: sub },
-    commands: { registerCommand(name,fn) { commands.set(name,fn);return sub(); } },
+    commands: { executeCommand() {}, registerCommand(name,fn) { commands.set(name,fn);return sub(); } },
   };
   const require = createRequire(import.meta.url), load = Module._load;
   let extension;

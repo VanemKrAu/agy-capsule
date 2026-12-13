@@ -1,9 +1,9 @@
 {
   "name": "agy-capsule-ide",
   "displayName": "agy-capsule",
-  "description": "Conversation telemetry and model quota in the Antigravity IDE chat composer.",
+  "description": "Conversation telemetry and model quota in the Antigravity chat composer in VS Code and Antigravity IDE.",
   "publisher": "lumidarin",
-  "version": "0.2.5",
+  "version": "0.2.12",
   "icon": "ide/logo.png",
   "license": "MIT",
   "repository": "https://github.com/Lumidarin/agy-capsule",
@@ -58,6 +58,10 @@
       ]
     },
     "menus": {
+      "commandPalette": [
+        { "command": "agyCapsule.checkUpdates", "when": "agyCapsule.standalone" },
+        { "command": "agyCapsule.repairShortcut", "when": "agyCapsule.standalone && isWindows" }
+      ],
       "view/title": [
         {
           "command": "agyCapsule.select",
