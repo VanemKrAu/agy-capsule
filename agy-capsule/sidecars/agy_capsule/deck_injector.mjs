@@ -21,6 +21,27 @@ import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mj
 import { resetHeader } from './gemini_resets.mjs';
 import { createPresentation, getPresentationScript } from './ui.mjs';
 import { createUsagePresentation } from './usage_ui.mjs';
+import { createQuotaHistoryPresentation, QUOTA_HISTORY_CSS } from './quota_history_ui.mjs';
+
+export function usageChartOptions(prefs, quotaHistoryEnabled, requested) {
+  const activity = prefs?.showUsageActivity === true;
+  const quota = quotaHistoryEnabled === true;
+  return {
+    activity, quota,
+    selected: quota && (!activity || requested === 'quota') ? 'quota' : 'activity',
+    canSwitch: activity && quota,
+  };
+}
+
+export function usageChartPicker(labels, selected, language, escapeHtml) {
+  const next = selected === 'quota' ? 'activity' : 'quota';
+  const prompt = ({ en: 'Switch to {name}', 'zh-CN': '切换到{name}', 'zh-TW': '切換到{name}' })[language] || 'Switch to {name}';
+  const label = prompt.replace('{name}', () => labels[next]);
+  return '<button type="button" class="dk-usage-view" data-usage-chart="' + next + '" aria-label="' + escapeHtml(label) + '">'
+    + '<span class="usage-title" aria-hidden="true">' + escapeHtml(labels[selected]) + '</span>'
+    + '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5h10.75m-2.75-2.75L13.25 5 10.5 7.75M13.5 11H2.75m2.75-2.75L2.75 11l2.75 2.75"/></svg>'
+    + '</button>';
+}
 
 const { escapeHtml, appearance, cacheView, contextBreakdown, quotaView, quotaStaleNote, makeRingSvg } = createPresentation();
 
@@ -968,6 +989,11 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         #deck-metrics-strip .usage-block { display: flex; flex-direction: column; gap: var(--agy-section-gap, 6px); min-width: 0; height: 100%; container-type: inline-size; container-name: usage; font-variant-numeric: tabular-nums; }
         #deck-metrics-strip .usage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         #deck-metrics-strip .usage-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--foreground, #ebebeb); color: color-mix(in srgb, var(--foreground, #ebebeb) 88%, transparent); }
+        ${QUOTA_HISTORY_CSS}
+        #deck-metrics-strip .dk-usage-view { display: inline-flex; align-items: center; gap: 3px; min-width: 0; min-height: 26px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+        #deck-metrics-strip .dk-usage-view svg { width: 14px; height: 14px; flex: none; color: var(--muted-foreground, #8e8e93); }
+        #deck-metrics-strip .dk-usage-view:focus-visible { outline: 2px solid var(--agy-theme-accent, #3b82f6); outline-offset: 2px; }
+        #deck-metrics-strip .dk-usage-view:hover svg { color: var(--foreground, #ebebeb); }
         #deck-metrics-strip .usage-seg { display: inline-flex; flex-shrink: 0; gap: 2px; padding: 2px; border-radius: 6px; background: color-mix(in srgb, var(--foreground, #ebebeb) 6%, transparent); border: 1px solid color-mix(in srgb, var(--foreground, #ebebeb) 12%, transparent); }
         #deck-metrics-strip .usage-seg button { padding: 1px 7px; border: 0; border-radius: 4px; background: transparent; color: var(--muted-foreground, #8e8e93); font: inherit; font-size: 11.5px; cursor: pointer; }
         #deck-metrics-strip .usage-seg button:hover, #deck-metrics-strip .usage-seg button[aria-pressed="true"] { color: var(--foreground, #ebebeb); }
@@ -1490,7 +1516,9 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       updGet('copy-prompt')?.addEventListener('click', (e) => { e.stopPropagation(); void copyUpdateFailure('prompt'); });
     }
     const usageUi = createUsagePresentation(presentation.formatTokens, presentation.escapeHtml);
+    const quotaHistoryUi = createQuotaHistoryPresentation(presentation.formatGroupTitle, presentation.escapeHtml);
     const usageState = root._usageState = {
+      chart: 'activity', quotaHistoryEnabled: false, quotaData: null, quotaWindow: '5h', quotaPool: '', quotaShift: 0,
       ui: usageUi, scale: 'day', period: 'day', anchor: null, calendarOpen: false, calendarCursor: null,
       keys: { activity: '', models: '' }, tipTarget: null, tipPending: null, tipTimer: null, data: null, prefs: null, language: 'en',
     };
@@ -1615,7 +1643,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     };
     root._renderUsagePanels = () => {
       if (!usagePopEl) return;
-      const showActivity = usageState.prefs?.showUsageActivity === true;
+      const charts = usageChartOptions(usageState.prefs, usageState.quotaHistoryEnabled, usageState.chart);
+      const showActivity = charts.activity || charts.quota;
       const showModels = usageState.prefs?.showModelUsage === true;
       const hasPop = showActivity || showModels;
       usagePopEl.hidden = !hasPop;
@@ -1627,8 +1656,12 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
       }
       if (!showModels) closeUsageCal(false);
       const common = { today: usageUi.localDay(Date.now()), language: usageState.language };
+      const titleControl = charts.canSwitch ? usageChartPicker({
+        activity: (usageUi.dictionaries[common.language] || usageUi.dictionaries.en).usageActivity,
+        quota: (quotaHistoryUi.dictionaries[common.language] || quotaHistoryUi.dictionaries.en).title,
+      }, charts.selected, common.language, presentation.escapeHtml) : '';
       const views = {
-        activity: { ...common, scale: usageState.scale },
+        activity: { ...common, scale: usageState.scale, titleControl },
         models: { ...common, period: usageState.period, anchor: usageState.anchor, calendarOpen: usageState.calendarOpen, showUnread: !showActivity },
       };
       for (const [name, enabled] of [['activity', showActivity], ['models', showModels]]) {
@@ -1636,13 +1669,18 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
         if (!block) continue;
         if (block.hidden === enabled) block.hidden = !enabled;
         if (!enabled) continue;
-        const key = JSON.stringify([usageState.data, views[name]]);
+        const quotaChart = name === 'activity' && charts.selected === 'quota';
+        const quotaView = { language: common.language, titleControl, canClear: false, pool: usageState.quotaPool,
+          window: usageState.quotaWindow, shift: usageState.quotaShift, nowSec: usageState.quotaData?.nowSec };
+        const key = JSON.stringify(quotaChart ? ['quota', usageState.quotaData, quotaView] : [usageState.data, views[name]]);
         if (key === usageState.keys[name]) continue;
         usageState.keys[name] = key;
         hideUsageTip();
-        block.innerHTML = name === 'activity'
-          ? usageUi.activityHtml(usageState.data, views.activity)
-          : usageUi.modelsHtml(usageState.data, views.models);
+        const focused = root.getRootNode().activeElement;
+        const restorePicker = focused?.matches('[data-usage-chart]') && block.contains(focused);
+        block.innerHTML = quotaChart ? quotaHistoryUi.quotaHistoryHtml(usageState.quotaData, quotaView)
+          : name === 'activity' ? usageUi.activityHtml(usageState.data, views.activity) : usageUi.modelsHtml(usageState.data, views.models);
+        if (restorePicker) block.querySelector('[data-usage-chart]')?.focus();
       }
       if (usageState.calendarOpen) renderUsageCal();
     };
@@ -1684,6 +1722,27 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     });
     usagePopEl?.addEventListener('click', (event) => {
       event.stopPropagation();
+      const chart = event.target?.closest?.('[data-usage-chart]');
+      if (chart) {
+        usageState.chart = chart.dataset.usageChart;
+        root._renderUsagePanels();
+        root._layoutPopovers();
+        return;
+      }
+      const qh = event.target?.closest?.('[data-qh-window], [data-qh-pool], [data-qh-shift]');
+      if (qh && !qh.disabled) {
+        const { qhWindow, qhPool, qhShift } = qh.dataset;
+        if (qhWindow) { usageState.quotaWindow = qhWindow; usageState.quotaShift = 0; }
+        if (qhPool) { usageState.quotaPool = qhPool; usageState.quotaShift = 0; }
+        if (qhShift) usageState.quotaShift = Math.min(0, usageState.quotaShift + Number(qhShift));
+        const key = qhWindow ? 'qhWindow' : qhPool ? 'qhPool' : 'qhShift';
+        const attr = qhWindow ? 'window' : qhPool ? 'pool' : 'shift';
+        root._renderUsagePanels();
+        root._layoutPopovers();
+        const buttons = [...usagePopEl.querySelectorAll('[data-qh-' + attr + ']:enabled')];
+        (buttons.find(el => el.dataset[key] === qh.dataset[key]) || buttons[0])?.focus();
+        return;
+      }
       const control = event.target?.closest?.('[data-usage-scale], [data-usage-period], [data-usage-shift], [data-usage-calendar-toggle]');
       if (!control || control.disabled) {
         if (usageState.calendarOpen) closeUsageCal();
@@ -1817,6 +1876,8 @@ function pageMount(d, childAnchor = null, mainOptions = null) {
     const uState = root._usageState;
     if (uState) {
       uState.data = d.usageData ?? null;
+      uState.quotaHistoryEnabled = d.usageQuotaHistoryEnabled === true;
+      uState.quotaData = d.usageQuotaData ?? null;
       uState.prefs = d.prefs || null;
       uState.language = root.dataset.language || d.prefs?.language || 'en';
       if (showUsageCapsule) {
@@ -2625,6 +2686,8 @@ function toView(d) {
     quotaSummaryGroups,
     staleNote, quotaHtml,
     usageData: d.usageData ?? null,
+    usageQuotaHistoryEnabled: d.usageQuotaHistoryEnabled === true,
+    usageQuotaData: d.usageQuotaData ?? null,
     updateState: d.updateState ?? null,
     instanceTs: INSTANCE_TS,
   };
@@ -2705,7 +2768,7 @@ function installRuntime(owner, hash, vscodeSidebar) {
   const mainHosts = new Map();
   const quotas = createQuotaSnapshot();
   const composerTurnState = new Map();
-  let usageCapsuleState = { data: null, sig: '' };
+  let usageCapsuleState = { data: null, sig: '', quotaEnabled: false, quotaData: null };
   let updateCapsuleState = { state: null, sig: '' };
   let pendingUpdateAction = null;
   let pendingUpdateActionRev = 0;
@@ -2874,7 +2937,7 @@ function installRuntime(owner, hash, vscodeSidebar) {
         const paused = entry.data.useComposerQuota ? Boolean(sample?.paused) : entry.data.quotaPaused === true;
         pageMount(toView({ ...(entry.data.useComposerQuota ? { ...entry.data, quotaGroups: sample?.groups ?? [],
           quotaStaleAt: sample?.stale && sample.at > 0 ? sample.at : null, quotaPaused: paused,
-          hideQuota: !paused && !sample?.groups.length } : entry.data), usageData: usageCapsuleState.data, updateState: updateCapsuleState.state }),
+          hideQuota: !paused && !sample?.groups.length } : entry.data), usageData: usageCapsuleState.data, usageQuotaHistoryEnabled: usageCapsuleState.quotaEnabled, usageQuotaData: usageCapsuleState.quotaData, updateState: updateCapsuleState.state }),
           null, { footer: entry.footer, primary: entry.primary, vscodeSidebar });
         window.__agyCapsuleCleanup = cleanupAllMain;
       }
@@ -2886,7 +2949,7 @@ function installRuntime(owner, hash, vscodeSidebar) {
         if (entry) removeChild(anchor, entry);
         continue;
       }
-      pageMount(toView({ ...next, usageData: usageCapsuleState.data }), anchor);
+      pageMount(toView({ ...next, usageData: usageCapsuleState.data, usageQuotaHistoryEnabled: usageCapsuleState.quotaEnabled, usageQuotaData: usageCapsuleState.quotaData }), anchor);
       if (!entry) {
         const host = anchor.querySelector(anchor.matches('[data-testid="side-question-tab-composer"]') ? '[data-agy-capsule-subagent]' : ':scope > [data-agy-capsule-subagent]');
         if (!host) continue;
@@ -2972,7 +3035,13 @@ function installRuntime(owner, hash, vscodeSidebar) {
         launch: launchPanel.state(),
         bgWallpaper: bgWallpaper.state(),
         pet: inputPet.state(),
-        usage: { sig: usageCapsuleState.sig },
+        usage: { sig: usageCapsuleState.sig, quotaHistoryVisible: isPageActive() && usageCapsuleState.quotaEnabled && [...mainHosts.values(), ...childHosts.values()].some(entry => {
+          const shadow = (entry.host || entry.footer?.querySelector(':scope > [data-agy-capsule-main]'))?.shadowRoot;
+          const group = shadow?.querySelector('[data-el="grpUsage"]:not([hidden])');
+          const state = shadow?.getElementById('deck-metrics-strip')?._usageState;
+          return group?.querySelector('.dk-pill[aria-expanded="true"]') &&
+            usageChartOptions(state?.prefs, state?.quotaHistoryEnabled, state?.chart).selected === 'quota';
+        }) },
         update: { sig: updateCapsuleState.sig },
         updateAction: pendingUpdateAction ? { rev: pendingUpdateActionRev, action: pendingUpdateAction } : null,
         contextEstimate: primaryMeta.contextEstimate,
@@ -3031,10 +3100,10 @@ function installRuntime(owner, hash, vscodeSidebar) {
       if (caller !== owner || disposed) return false;
       try { return bgWallpaper.applyWallpaper(key, url); } catch { return false; }
     },
-    applyUsageData(data, sig, caller) {
+    applyUsageData(data, sig, caller, quotaEnabled = false, quotaData = null) {
       if (caller < owner) return 'superseded';
       if (caller !== owner || disposed) return false;
-      usageCapsuleState = { data: data && typeof data === 'object' ? data : null, sig: String(sig || '') };
+      usageCapsuleState = { data: data && typeof data === 'object' ? data : null, sig: String(sig || ''), quotaEnabled: quotaEnabled === true, quotaData };
       sync(true);
       return true;
     },
@@ -3120,8 +3189,8 @@ function installRuntime(owner, hash, vscodeSidebar) {
 }
 
 export function buildRuntimeBundle(owner = INSTANCE_TS, readBilling, vscodeSidebar = false) {
-  const functions = [toView, resetHeader, createUsagePresentation, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createBgWallpaperRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
-  const effortBar = `const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const BG_WALLPAPER_CSS=${JSON.stringify(BG_WALLPAPER_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
+  const functions = [toView, resetHeader, createUsagePresentation, createQuotaHistoryPresentation, usageChartOptions, usageChartPicker, findMainFooters, findFooterLeft, conversationIdOf, readCompactionEstimate, findSubagentAnchors, resolveInheritedLabel, readPickerState, readAgentState, renderAgentEntry, createMotionThemes, motionThemes, createUpstreamEffort, effortEffects, mountEffortBar, mountOrchestratorSwitch, createBubbleColorRuntime, createTimelineRuntime, createLaunchPanelRuntime, createBgWallpaperRuntime, createInputPetRuntime, syncModelPicker, readCloudTrajectory, classifyQuotaFailure, createQuotaScheduler, createQuotaSnapshot, readComposerQuota, pageMount, installRuntime].map(fn => fn.toString()).join('\n');
+  const effortBar = `const QUOTA_HISTORY_CSS=${JSON.stringify(QUOTA_HISTORY_CSS)};const EFFORT_BAR_CSS=${JSON.stringify(EFFORT_BAR_CSS)};const AGENT_ENTRY_CSS=${JSON.stringify(AGENT_ENTRY_CSS)};const BUBBLE_COLOR_CSS=${JSON.stringify(BUBBLE_COLOR_CSS)};const BUBBLE_COLOR_PRESETS=${JSON.stringify(BUBBLE_COLOR_PRESETS)};const TIMELINE_CSS=${JSON.stringify(TIMELINE_CSS)};const LAUNCH_PANEL_CSS=${JSON.stringify(LAUNCH_PANEL_CSS)};const BG_WALLPAPER_CSS=${JSON.stringify(BG_WALLPAPER_CSS)};const INPUT_PET_CSS=${JSON.stringify(INPUT_PET_CSS)};const PET_SPRITE_SVG=${JSON.stringify(PET_SPRITE_SVG)};`;
   const source = getPresentationScript() + '\n' + effortBar + '\nconst readBillingMode=' + (readBilling?.toString() || 'null') + ';\n' + functions;
   const hash = createHash('sha256').update(source).update(String(vscodeSidebar)).digest('hex').slice(0, 16);
   const code = `(()=>{const INSTANCE_TS=${Number(owner)};if(globalThis.__agyCapsuleDeck?.owner>INSTANCE_TS)return 'superseded';${source}\nconst {escapeHtml,appearance,cacheView,contextBreakdown,quotaView,quotaStaleNote,makeRingSvg}=globalThis.__agyCapsulePresentation;\nreturn installRuntime(INSTANCE_TS,${JSON.stringify(hash)},${Boolean(vscodeSidebar)});})()`;
@@ -3556,11 +3625,11 @@ export function startDeckInjector(inspect, options = {}) {
             }
           }
           if (options.readUsageData) {
-            const usage = await Promise.resolve().then(() => options.readUsageData()).catch(() => null);
+            const usage = await Promise.resolve().then(() => options.readUsageData({ quotaHistoryVisible: state.usage?.quotaHistoryVisible === true })).catch(() => null);
             if (stopped) break;
             const sig = usage?.sig || '';
             if ((state.usage?.sig || '') !== sig) {
-              const applied = await run(`globalThis.__agyCapsuleDeck?.applyUsageData(${JSON.stringify(usage?.data ?? null)},${JSON.stringify(sig)},${owner})??false`);
+              const applied = await run(`globalThis.__agyCapsuleDeck?.applyUsageData(${JSON.stringify(usage?.data ?? null)},${JSON.stringify(sig)},${owner},${usage?.quotaEnabled === true},${JSON.stringify(usage?.quotaData ?? null)})??false`);
               if (applied === 'superseded') return await supersede();
             }
           }

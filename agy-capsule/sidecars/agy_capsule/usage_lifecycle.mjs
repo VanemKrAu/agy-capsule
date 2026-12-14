@@ -4,6 +4,10 @@ export function hasSidebarUsageConsumer(prefs) {
   return prefs.showUsageSidebar !== false && (prefs.showUsageActivity === true || prefs.showModelUsage === true);
 }
 
+export function hasQuotaHistoryConsumer(prefs) {
+  return prefs.showUsageSidebar !== false && prefs.showQuotaHistory === true;
+}
+
 export function hasLaunchUsageConsumer(prefs) {
   return prefs.launchPanel === true &&
     (prefs.launchShowUsage !== false || prefs.launchShowHeatmap !== false || prefs.launchShowModels !== false);
@@ -45,8 +49,8 @@ export function hasBackgroundQuotaConsumer(prefs) {
 
 export function hasActiveQuotaConsumer(prefs, { deckPageActive = false, sidebarActive = false } = {}) {
   return hasBackgroundQuotaConsumer(prefs)
-    || (sidebarActive && hasSidebarQuotaConsumer(prefs))
-    || (deckPageActive && hasDeckQuotaConsumer(prefs));
+    || (sidebarActive && (hasSidebarQuotaConsumer(prefs) || hasQuotaHistoryConsumer(prefs)))
+    || (deckPageActive && (hasDeckQuotaConsumer(prefs) || hasQuotaHistoryConsumer(prefs)));
 }
 
 export function hasDeckConversationConsumer(prefs) {

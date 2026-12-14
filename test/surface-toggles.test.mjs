@@ -9,6 +9,7 @@ import {
   hasActiveQuotaConsumer,
   hasDeckAlertConsumer,
   hasDeckConversationConsumer,
+  hasQuotaHistoryConsumer,
   hasSidebarAlertConsumer,
   hasSidebarConversationConsumer,
   hasSidebarUsageConsumer,
@@ -31,6 +32,7 @@ test('surface toggle defaults, validation, and legacy migrations work cleanly', 
   // Legacy usage settings migrate showUsageSidebar to true when either sidebar chart was enabled.
   assert.equal(normalizeSettings({ showUsageActivity: true }).showUsageSidebar, true);
   assert.equal(normalizeSettings({ showModelUsage: true }).showUsageSidebar, true);
+  assert.equal(normalizeSettings({ showQuotaHistory: true }).showUsageSidebar, true);
   assert.equal(normalizeSettings({ showUsageActivity: true, showUsageSidebar: false }).showUsageSidebar, false);
 
   // Legacy alert settings migrate showAlertCapsule to false only when both alert items were off.
@@ -84,6 +86,12 @@ test('consumer predicates gate quota, usage, alert, and conversation polling acc
   assert.equal(hasActiveQuotaConsumer({ ...allOff, showQuotaCapsule: true }, { deckPageActive: false, sidebarActive: false }), false);
   // Background JSON export keeps quota active regardless of page/sidebar visibility.
   assert.equal(hasActiveQuotaConsumer({ ...allOff, exportQuotaJson: true }, { deckPageActive: false, sidebarActive: false }), true);
+  // Quota history activates existing scheduler while deck or sidebar is active, never in background.
+  const historyOn = { ...allOff, showUsageSidebar: true, showQuotaHistory: true };
+  assert.equal(hasQuotaHistoryConsumer(historyOn), true);
+  assert.equal(hasActiveQuotaConsumer(historyOn, { deckPageActive: true, sidebarActive: false }), true);
+  assert.equal(hasActiveQuotaConsumer(historyOn, { deckPageActive: false, sidebarActive: true }), true);
+  assert.equal(hasActiveQuotaConsumer(historyOn, { deckPageActive: false, sidebarActive: false }), false);
 
   // Conversation & alert consumers stay off when surfaces are disabled, and wake when any consumer is on.
   assert.equal(hasDeckAlertConsumer(allOff), false);

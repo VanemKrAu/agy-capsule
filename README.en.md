@@ -95,6 +95,8 @@ Optional sections at the bottom of the sidebar’s Statistics page, plus an opti
 
 ☑ **Today's usage capsule**: Shows today's token usage in the composer footer, independently of the sidebar charts.
 
+☑ **Plan quota history** (desktop, off by default): Enable it under Settings → Usage to record official 5-hour and weekly quotas locally. Clear history in the sidebar, or use the swap arrows to view it in the usage capsule.
+
 ☑ **Token activity**: Shows today's, this week's, this month's and all-time usage, and an activity map of the past year that switches between Daily (one cell per day) and Weekly (one cell per week); a darker cell means more usage. A narrow sidebar keeps only the most recent weeks. Point at a summary total or a cell to see its request count and the split across uncached input, cache reads, cache writes and output.
 
 ☑ **Usage by model**: Stacked bars that split usage by model family, by Day (14 days a page), Week (12 weeks) or Month (12 months); ‹ › page back to earlier periods; the calendar picker can also select dates. Below the bars, each model family on the page is listed with its tokens and share; effort-tier suffixes are grouped under their model family by default, and pointing at a model shows its four-part token breakdown plus per-tier usage.
@@ -294,7 +296,7 @@ Issues and pull requests are welcome. See the [contribution guide](./CONTRIBUTIN
 4. **Thanks to @Fona1347 ([PR #22](https://github.com/Lumidarin/agy-capsule/pull/22))**: Fix for queued messages covering footer popovers.
 5. **Thanks to @ccawmiku ([PR #31](https://github.com/Lumidarin/agy-capsule/pull/31))**: Capsules in multiple Split view panes.
 6. **Thanks to @5mghost ([PR #33](https://github.com/Lumidarin/agy-capsule/pull/33))**: Manual dismissal of the F1 notice.
-7. **Thanks to @xswt442-cmd ([PR #35](https://github.com/Lumidarin/agy-capsule/pull/35))**: Themed usage tooltips and hover delay.
+7. **Thanks to @xswt442-cmd ([PR #35](https://github.com/Lumidarin/agy-capsule/pull/35))**: Themed usage tooltips and hover delay. Plan quota history: [PR #51](https://github.com/Lumidarin/agy-capsule/pull/51).
 8. **Thanks to @NoFires ([Issue #30](https://github.com/Lumidarin/agy-capsule/issues/30))**: Reporting background sidebar polling and history memory usage, prompting performance improvements.
 9. **Thanks to @ffainy ([Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36))**: Suggesting quota JSON export for external desktop HUDs.
 10. **Thanks to @kj1534 ([PR #42](https://github.com/Lumidarin/agy-capsule/pull/42))**: Fixing one-click updates when the home or plugin parent directory contains a directory link.

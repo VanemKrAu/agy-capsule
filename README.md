@@ -95,6 +95,8 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 ☑ **今日用量胶囊**：在输入框底栏显示今日 Token 用量，独立于侧栏的统计图。
 
+☑ **套餐额度历史**（桌面端，默认关闭）：在设置的「用量」中开启，本地记录官方 5 小时和每周额度。侧栏可清空；用量胶囊用双向箭头切换查看。
+
 ☑ **Token 活动**：显示今日、本周、本月和累计用量，以及最近一年的活动图，可在“每日”（一格一天）和“每周”（一格一周）之间切换，颜色越深用量越多；侧栏较窄时只保留最近的若干周。鼠标停在汇总数字或格子上可查看请求数以及非缓存输入、缓存读取、缓存写入和输出四项构成。
 
 ☑ **按模型统计用量**：用堆叠柱状图按模型系列显示用量，可切换日（一页 14 天）、周（一页 12 周）、月（一页 12 个月），用 ‹ › 翻到更早的时段，也可通过日历选择日期。下方列出这一页里每个模型系列的用量和占比；默认去掉思考档位后缀按模型系列归并（档位拆分与四项构成在悬停提示里查看）。
@@ -303,7 +305,7 @@ node --test "test/*.test.mjs"
 4. **感谢 @Fona1347 ([PR #22](https://github.com/Lumidarin/agy-capsule/pull/22))**：修复排队消息遮挡底栏浮层的问题。
 5. **感谢 @ccawmiku ([PR #31](https://github.com/Lumidarin/agy-capsule/pull/31))**：Split 分屏多窗口胶囊支持。
 6. **感谢 @5mghost ([PR #33](https://github.com/Lumidarin/agy-capsule/pull/33))**：支持手动关闭 F1 提示。
-7. **感谢 @xswt442-cmd ([PR #35](https://github.com/Lumidarin/agy-capsule/pull/35))**：用量统计主题浮层及悬停延迟选项。
+7. **感谢 @xswt442-cmd ([PR #35](https://github.com/Lumidarin/agy-capsule/pull/35))**：用量统计主题浮层及悬停延迟选项。 套餐额度历史见 [PR #51](https://github.com/Lumidarin/agy-capsule/pull/51)。
 8. **感谢 @NoFires ([Issue #30](https://github.com/Lumidarin/agy-capsule/issues/30))**：侧栏后台轮询和历史用量内存占用反馈，推动性能优化。
 9. **感谢 @ffainy ([Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36))**：为第三方桌面 HUD 导出配额 JSON 的建议。
 10. **感谢 @kj1534 ([PR #42](https://github.com/Lumidarin/agy-capsule/pull/42))**：修复用户目录或插件父目录含目录链接时的一键更新问题。

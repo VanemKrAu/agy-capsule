@@ -238,6 +238,7 @@ export function createBgWallpaperRuntime(css) {
   let innerImg = null;
   let baseStyleEl = null;
   let themeObserver = null;
+  let domObserver = null;
   let resizeObserver = null;
   let observedInner = null;
   let observedLaunch = null;
@@ -438,8 +439,107 @@ export function createBgWallpaperRuntime(css) {
     if (cr.width < 80 || cr.height < 60) return null;
     let rad = 14;
     try { rad = Math.max(0, Math.min(28, Math.round(parseFloat(getComputedStyle(card).borderRadius) || 0))); } catch {}
-    const path = roundedRectPath(Math.round(cr.left), Math.round(cr.top), Math.round(cr.right), Math.round(cr.bottom), rad);
-    return path ? { card, path } : null;
+    const l = Math.round(cr.left);
+    const t = Math.round(cr.top);
+    const ri = Math.round(cr.right);
+    const b = Math.round(cr.bottom);
+    const path = roundedRectPath(l, t, ri, b, rad);
+    return path ? { card, rect: { l, t, ri, b, rad }, path } : null;
+  };
+
+  const subtractRect = (r, c) => {
+    const il = Math.max(r.l, c.l);
+    const it = Math.max(r.t, c.t);
+    const ir = Math.min(r.ri, c.ri);
+    const ib = Math.min(r.b, c.b);
+    if (ir <= il || ib <= it) return [r];
+    const out = [];
+    if (r.t < it) out.push({ l: r.l, t: r.t, ri: r.ri, b: it, rad: 0 });
+    if (r.b > ib) out.push({ l: r.l, t: ib, ri: r.ri, b: r.b, rad: 0 });
+    if (r.l < il) out.push({ l: r.l, t: it, ri: il, b: ib, rad: 0 });
+    if (r.ri > ir) out.push({ l: ir, t: it, ri: r.ri, b: ib, rad: 0 });
+    return out;
+  };
+
+  const makeDisjointRects = rects => {
+    const disjoint = [];
+    for (const rect of rects) {
+      if (!rect || rect.ri <= rect.l || rect.b <= rect.t) continue;
+      let pieces = [rect];
+      for (const existing of disjoint) {
+        pieces = pieces.flatMap(p => subtractRect(p, existing));
+        if (!pieces.length) break;
+      }
+      disjoint.push(...pieces);
+    }
+    return disjoint;
+  };
+
+  const clipRectToAncestors = (rect, el, vw, vh) => {
+    let { l, t, ri, b, rad } = rect;
+    l = Math.max(0, l);
+    t = Math.max(0, t);
+    ri = Math.min(vw, ri);
+    b = Math.min(vh, b);
+    if (ri - l < 24 || b - t < 24) return null;
+    let isModalOrFixed = Boolean(el.closest('[role="dialog"], [aria-modal="true"], dialog'));
+    let hasScrollableAncestor = false;
+    let cur = el.parentElement;
+    while (cur && cur !== document.documentElement) {
+      try {
+        const st = getComputedStyle(cur);
+        if (st.display === 'none' || st.visibility === 'hidden') return null;
+        if (parseFloat(st.opacity) <= 0.05 && !(typeof cur.getAnimations === 'function' && cur.getAnimations().length > 0)) return null;
+        if (st.position === 'fixed') isModalOrFixed = true;
+        const scrollX = (st.overflowX === 'scroll' || st.overflowX === 'auto') && (cur.scrollWidth > cur.clientWidth + 2);
+        const scrollY = (st.overflowY === 'scroll' || st.overflowY === 'auto') && (cur.scrollHeight > cur.clientHeight + 2);
+        if (scrollX || scrollY) hasScrollableAncestor = true;
+        const clipX = st.overflowX === 'hidden' || st.overflowX === 'clip' || st.overflowX === 'scroll' || st.overflowX === 'auto';
+        const clipY = st.overflowY === 'hidden' || st.overflowY === 'clip' || st.overflowY === 'scroll' || st.overflowY === 'auto';
+        if (clipX || clipY) {
+          const cr = cur.getBoundingClientRect();
+          if (clipX) {
+            l = Math.max(l, Math.round(cr.left));
+            ri = Math.min(ri, Math.round(cr.right));
+          }
+          if (clipY) {
+            t = Math.max(t, Math.round(cr.top));
+            b = Math.min(b, Math.round(cr.bottom));
+          }
+          if (ri - l < 24 || b - t < 24) return null;
+        }
+      } catch {}
+      cur = cur.parentElement;
+    }
+    if (hasScrollableAncestor && !isModalOrFixed) return null;
+    return { l, t, ri, b, rad: (l === rect.l && t === rect.t && ri === rect.ri && b === rect.b) ? rad : 0 };
+  };
+
+  const measureImageCutouts = (vw, vh) => {
+    const rects = [];
+    const imgs = document.querySelectorAll('img');
+    for (const img of imgs) {
+      if (img.closest('#agy-bg-wallpaper, [data-agy-input-pet], [data-agy-launch-panel], [data-agy-capsule], [data-agy-capsule-subagent]')) continue;
+      if (img.complete && img.naturalWidth === 0) continue;
+      const r = img.getBoundingClientRect();
+      if (r.width < 48 || r.height < 48 || r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh) continue;
+      let rad = 0;
+      try {
+        const st = getComputedStyle(img);
+        if (st.display === 'none' || st.visibility === 'hidden') continue;
+        if (parseFloat(st.opacity) <= 0.05 && !(typeof img.getAnimations === 'function' && img.getAnimations().length > 0)) continue;
+        rad = Math.max(0, Math.min(28, Math.round(parseFloat(st.borderRadius) || 0)));
+      } catch {}
+      const clipped = clipRectToAncestors({
+        l: Math.round(r.left),
+        t: Math.round(r.top),
+        ri: Math.round(r.right),
+        b: Math.round(r.bottom),
+        rad,
+      }, img, vw, vh);
+      if (clipped) rects.push(clipped);
+    }
+    return rects;
   };
 
   const updateClipPaths = () => {
@@ -450,8 +550,12 @@ export function createBgWallpaperRuntime(css) {
     const outerOp = Math.max(0, Math.min(100, currentView.outerOpacity)) / 100;
     const lpCutout = measureLaunchPanelCutout();
     const lpCard = lpCutout?.card || null;
+    const rawCutouts = [];
+    if (lpCutout?.rect) rawCutouts.push(lpCutout.rect);
+    rawCutouts.push(...measureImageCutouts(vw, vh));
+    const disjointCutouts = makeDisjointRects(rawCutouts);
 
-    // If inner & outer share the same opacity, a single full-window layer needs only a launch-panel cutout (if visible).
+    // If inner & outer share the same opacity, a single full-window layer needs only the cutouts.
     if (innerOp === outerOp) {
       if (lpCard !== observedLaunch || observedInner !== null) {
         resizeObserver?.disconnect();
@@ -464,7 +568,8 @@ export function createBgWallpaperRuntime(css) {
       }
       outerLayer.style.display = outerOp > 0 ? 'block' : 'none';
       outerLayer.style.opacity = String(outerOp);
-      outerLayer.style.clipPath = lpCutout ? `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${lpCutout.path}")` : 'none';
+      const holePaths = disjointCutouts.map(r => roundedRectPath(r.l, r.t, r.ri, r.b, r.rad)).filter(Boolean).join(' ');
+      outerLayer.style.clipPath = holePaths ? `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${holePaths}")` : 'none';
       innerLayer.style.display = 'none';
       return;
     }
@@ -488,20 +593,27 @@ export function createBgWallpaperRuntime(css) {
       const op = Math.max(innerOp, outerOp);
       outerLayer.style.display = op > 0 ? 'block' : 'none';
       outerLayer.style.opacity = String(op);
-      outerLayer.style.clipPath = lpCutout ? `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${lpCutout.path}")` : 'none';
+      const holePaths = disjointCutouts.map(r => roundedRectPath(r.l, r.t, r.ri, r.b, r.rad)).filter(Boolean).join(' ');
+      outerLayer.style.clipPath = holePaths ? `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${holePaths}")` : 'none';
       innerLayer.style.display = 'none';
       return;
     }
 
     const { l, t, ri, b, radius } = measureInnerBox(pane);
+    const innerBox = { l, t, ri, b };
     const innerHole = roundedRectPath(l, t, ri, b, radius);
 
     if (outerOp > 0) {
       outerLayer.style.display = 'block';
       outerLayer.style.opacity = String(outerOp);
+      const outerCutoutPaths = disjointCutouts
+        .flatMap(r => subtractRect(r, innerBox))
+        .map(r => roundedRectPath(r.l, r.t, r.ri, r.b, r.rad))
+        .filter(Boolean)
+        .join(' ');
       // Full viewport minus the exact rounded-corner inner rectangle (path evenodd cutout)
       // so the 4 corner crescents seamlessly belong to the outer frame with zero gap.
-      outerLayer.style.clipPath = `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${innerHole}")`;
+      outerLayer.style.clipPath = `path(evenodd, "M 0 0 H ${vw} V ${vh} H 0 Z ${innerHole}${outerCutoutPaths ? ` ${outerCutoutPaths}` : ''}")`;
     } else {
       outerLayer.style.display = 'none';
     }
@@ -509,8 +621,20 @@ export function createBgWallpaperRuntime(css) {
     if (innerOp > 0) {
       innerLayer.style.display = 'block';
       innerLayer.style.opacity = String(innerOp);
-      innerLayer.style.clipPath = lpCutout
-        ? `path(evenodd, "${innerHole} ${lpCutout.path}")`
+      const innerCutoutPaths = disjointCutouts
+        .map(r => {
+          const il = Math.max(l, r.l);
+          const it = Math.max(t, r.t);
+          const ir = Math.min(ri, r.ri);
+          const ib = Math.min(b, r.b);
+          if (ir <= il || ib <= it) return '';
+          const rad = (il === r.l && it === r.t && ir === r.ri && ib === r.b) ? r.rad : 0;
+          return roundedRectPath(il, it, ir, ib, rad);
+        })
+        .filter(Boolean)
+        .join(' ');
+      innerLayer.style.clipPath = innerCutoutPaths
+        ? `path(evenodd, "${innerHole} ${innerCutoutPaths}")`
         : `inset(${t}px ${Math.max(0, vw - ri)}px ${Math.max(0, vh - b)}px ${l}px round ${radius}px)`;
     } else {
       innerLayer.style.display = 'none';
@@ -548,15 +672,34 @@ export function createBgWallpaperRuntime(css) {
       themeObserver = new MutationObserver(() => render());
       themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] });
     }
+    if (!domObserver && typeof MutationObserver === 'function' && document.body) {
+      domObserver = new MutationObserver(mutations => {
+        for (const m of mutations) {
+          const t = m.target;
+          if (t && t.nodeType === 1 && t.closest?.('#agy-bg-wallpaper, [data-agy-input-pet], [data-agy-capsule], [data-agy-capsule-subagent]')) continue;
+          scheduleClipUpdate();
+          return;
+        }
+      });
+      domObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'aria-hidden', 'src', 'class', 'style', 'data-state'] });
+    }
     if (!resizeBound) {
       resizeBound = true;
       window.addEventListener('resize', scheduleClipUpdate, { passive: true });
+      document.addEventListener('click', scheduleClipUpdate, { capture: true, passive: true });
+      document.addEventListener('load', scheduleClipUpdate, true);
+      document.addEventListener('animationstart', scheduleClipUpdate, { capture: true, passive: true });
+      document.addEventListener('animationend', scheduleClipUpdate, { capture: true, passive: true });
+      document.addEventListener('transitionstart', scheduleClipUpdate, { capture: true, passive: true });
+      document.addEventListener('transitionend', scheduleClipUpdate, { capture: true, passive: true });
     }
   };
 
   const stopObservers = () => {
     themeObserver?.disconnect();
     themeObserver = null;
+    domObserver?.disconnect();
+    domObserver = null;
     resizeObserver?.disconnect();
     resizeObserver = null;
     observedInner = null;
@@ -564,6 +707,12 @@ export function createBgWallpaperRuntime(css) {
     if (resizeBound) {
       resizeBound = false;
       window.removeEventListener('resize', scheduleClipUpdate);
+      document.removeEventListener('click', scheduleClipUpdate, true);
+      document.removeEventListener('load', scheduleClipUpdate, true);
+      document.removeEventListener('animationstart', scheduleClipUpdate, true);
+      document.removeEventListener('animationend', scheduleClipUpdate, true);
+      document.removeEventListener('transitionstart', scheduleClipUpdate, true);
+      document.removeEventListener('transitionend', scheduleClipUpdate, true);
     }
     if (rafId) {
       cancelAnimationFrame(rafId);

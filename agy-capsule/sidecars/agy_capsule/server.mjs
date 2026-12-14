@@ -1,6 +1,7 @@
 import { createSidebarHtml, PANEL_VERSION } from './sidebar_ui.mjs';
 import { parseGenRow, parseUsageRow, readConversationSnapshot, readConversationTimeline, readConversationUsage } from './conversation_db.mjs';
 import { readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { homedir, release } from 'node:os';
 import { join, basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ import { createDesktopPet, isConversationId, isProjectId } from './desktop_pet.m
 import { createCdpNoticeManager } from './cdp_notice.mjs';
 import { createCloudTelemetryStore } from './cloud_telemetry.mjs';
 import { createUsageHistory } from './usage_history.mjs';
-import { createUsageLifecycle, hasActiveQuotaConsumer, hasBackgroundQuotaConsumer, hasDeckConversationConsumer, hasDeckUsageConsumers, hasLaunchUsageConsumer, hasSidebarConversationConsumer, hasSidebarQuotaConsumer, hasSidebarUsageConsumer } from './usage_lifecycle.mjs';
+import { createUsageLifecycle, hasActiveQuotaConsumer, hasBackgroundQuotaConsumer, hasDeckConversationConsumer, hasDeckUsageConsumers, hasLaunchUsageConsumer, hasQuotaHistoryConsumer, hasSidebarConversationConsumer, hasSidebarQuotaConsumer, hasSidebarUsageConsumer } from './usage_lifecycle.mjs';
 import { buildLaunchView, createWallpaperStore, launchSignature } from './launch_panel.mjs';
 import { BG_WALLPAPER_MAX_BYTES, bgWallpaperSignature, buildBgWallpaperView, createBgWallpaperStore } from './bg_wallpaper.mjs';
 import { PET_STATES, buildPetView, createPetImageStore, petSignature } from './input_pet.mjs';
@@ -27,6 +28,7 @@ import { CURRENT_VERSION, RELEASES_URL, VERSION_ROUTE, createVersionChecker } fr
 import { createPluginUpdater, UPDATE_ROUTE } from './version_update.mjs';
 import { classifyQuotaFailure, createQuotaScheduler } from './quota_scheduler.mjs';
 import { createQuotaExporter } from './quota_export.mjs';
+import { createQuotaHistory, hashAccountKey } from './quota_history.mjs';
 import { createResetFeed } from './gemini_resets.mjs';
 import { createSshCdpBridge } from './ssh_cdp_bridge.mjs';
 
@@ -34,6 +36,7 @@ const SIDECAR_STARTED_AT = Date.now();
 const LAUNCH_WARMUP_GRACE_MS = 1800;
 const settingsStore = createSettingsStore();
 const quotaExporter = createQuotaExporter();
+const quotaHistory = createQuotaHistory();
 const bubbleColorStore = createBubbleColorStore();
 const checkVersion = createVersionChecker({ getPrefs: () => settingsStore.read() });
 const updatePlugin = createPluginUpdater({ sidecarDirectory: dirname(fileURLToPath(import.meta.url)), checkVersion });
@@ -196,6 +199,8 @@ let cachedQuota = null;
 let lastQuotaSuccessAt = 0;
 let quotaManaged = false;
 let deckPageActive = false;
+let cachedAccountId = '';
+let accountLookupDone = false;
 const resetFeed = createResetFeed();
 function resetFeedEnabled() {
   const prefs = settingsStore.read();
@@ -230,14 +235,31 @@ async function loadQuotaOnce() {
     const groups = data?.response?.groups ?? data?.groups;
     const quotaGroups = Array.isArray(groups) ? groups : [];
     let cloudPaygo = false;
+    const prefs = settingsStore.read();
     if (quotaGroups.length === 0) {
       // A missing summary alone is not a billing-mode signal. The local user
       // status identifies Cloud pay-as-you-go separately from subscriptions.
       cloudPaygo = cachedQuota?.cloudPaygo ?? false;
       try {
         const status = await request('GetUserStatus');
-        if (status.ok) cloudPaygo = (await status.json())?.userStatus?.userTier?.id === 'agy-business-paygo-tier';
+        if (status.ok) {
+          const statusJson = await status.json();
+          cloudPaygo = statusJson?.userStatus?.userTier?.id === 'agy-business-paygo-tier';
+          const rawId = statusJson?.userStatus?.email || statusJson?.userStatus?.userId || '';
+          if (rawId) cachedAccountId = hashAccountKey(rawId);
+          accountLookupDone = true;
+        }
       } catch {} // Optional detection must not restart the sidecar.
+    } else if (prefs.showQuotaHistory === true && !accountLookupDone) {
+      accountLookupDone = true;
+      try {
+        const status = await request('GetUserStatus');
+        if (status.ok) {
+          const statusJson = await status.json();
+          const rawId = statusJson?.userStatus?.email || statusJson?.userStatus?.userId || '';
+          if (rawId) cachedAccountId = hashAccountKey(rawId);
+        }
+      } catch {} // Account hash isolation is best-effort and never blocks quota updates.
     }
     const firstQuota = cachedQuota === null;
     if (deckPageActive && resetFeedEnabled()) {
@@ -252,9 +274,15 @@ async function loadQuotaOnce() {
     }
     cachedQuota = { quotaGroups, cloudPaygo, hideQuota: quotaGroups.length === 0 };
     lastQuotaSuccessAt = Date.now();
-    // Export only the existing successful observation; disk failures must not
+    // Export / record only the existing successful observation; disk failures must not
     // affect quota scheduling, cache state or upstream retry decisions.
-    if (settingsStore.read().exportQuotaJson === true) quotaExporter.publish(groups, lastQuotaSuccessAt);
+    if (prefs.exportQuotaJson === true) quotaExporter.publish(groups, lastQuotaSuccessAt);
+    if (prefs.showQuotaHistory === true) {
+      quotaHistory.record(quotaGroups, lastQuotaSuccessAt, {
+        accountId: cachedAccountId || 'default',
+        cloudPaygo,
+      });
+    }
     if (firstQuota) void deckInjector?.tick?.();
     return { ok: true, quota: cachedQuota };
   } catch (error) {
@@ -517,12 +545,26 @@ const usageLifecycle = createUsageLifecycle({
 });
 const launchUsage = usageLifecycle.launch;
 const refreshLaunchUsage = usageLifecycle.refresh;
-function readUsageData() {
+let quotaCapsuleSnapshot = null;
+function readUsageData({ quotaHistoryVisible = false } = {}) {
   const prefs = settingsStore.read();
   usageLifecycle.sync(prefs);
-  if (prefs.showUsageCapsule !== true) return null;
+  const enabled = prefs.showUsageCapsule === true;
+  const quotaEnabled = enabled && hasQuotaHistoryConsumer(prefs);
+  if (!quotaEnabled || !quotaHistoryVisible) quotaCapsuleSnapshot = null;
+  if (!enabled) return null;
   refreshLaunchUsage();
-  return { data: launchUsage.data, sig: launchUsage.sig || 'loading' };
+  const now = Date.now();
+  const accountId = cachedAccountId || 'default';
+  if (quotaEnabled && quotaHistoryVisible && (!quotaCapsuleSnapshot
+    || quotaCapsuleSnapshot.accountId !== accountId || now - quotaCapsuleSnapshot.at >= 3000)) {
+    const data = inspectQuotaHistory();
+    const sig = createHash('sha256').update(JSON.stringify([data.pools, Math.floor(data.nowSec / 60)]))
+      .digest('hex').slice(0, 16);
+    quotaCapsuleSnapshot = { accountId, at: now, data, sig };
+  }
+  const sig = JSON.stringify([launchUsage.sig || 'loading', quotaEnabled, quotaCapsuleSnapshot?.sig ?? null]);
+  return { data: launchUsage.data, sig, quotaEnabled, quotaData: quotaCapsuleSnapshot?.data ?? null };
 }
 async function readLaunchPanel() {
   const prefs = settingsStore.read();
@@ -695,17 +737,40 @@ const composerFeatures = {
   readBgWallpaper,
   readInputPet,
 };
+function inspectQuotaHistory(data = {}) {
+  const prefs = settingsStore.read();
+  const enabled = hasQuotaHistoryConsumer(prefs);
+  const accountId = cachedAccountId || 'default';
+  if (data?.action === 'clear') {
+    const cleared = quotaHistory.clear(accountId);
+    if (cleared) quotaCapsuleSnapshot = null;
+    if (!cleared) {
+      return {
+        ok: false,
+        cleared: false,
+        error: 'clear_failed',
+        enabled,
+        ...(enabled ? quotaHistory.read({ accountId, currentGroups: cachedQuota?.quotaGroups || [] }) : {}),
+      };
+    }
+    if (!enabled) return { ok: true, enabled: false, cleared: true };
+    return { ok: true, enabled: true, cleared: true, ...quotaHistory.read({ accountId, currentGroups: cachedQuota?.quotaGroups || [] }) };
+  }
+  if (!enabled) return { enabled: false };
+  return { enabled: true, ...quotaHistory.read({ accountId, currentGroups: cachedQuota?.quotaGroups || [] }) };
+}
 const assetRoutes = {
   '/api/launch-wallpaper': saveLaunchWallpaper,
   '/api/bg-wallpaper': saveBgWallpaper,
   '/api/pet-image': savePetImage,
+  '/api/quota-history': inspectQuotaHistory,
 };
 const UI_HTML = createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEASES_URL, versionRoute: VERSION_ROUTE,
   updateRoute: UPDATE_ROUTE, diagnosticSystem, desktopPet: petSupported, composer: composerFeatures,
   routes: assetRoutes, quotaExporter });
 
 const rememberCloudTelemetry = cloudTelemetryStore.set;
-export { inspectConversation, inspectUsage, readBgWallpaper, readInputPet, readLaunchPanel, saveBgWallpaper, saveLaunchWallpaper, savePetImage, UI_HTML, parseGenRow, parseUsageRow, readConversationSnapshot, readConversationTimeline, readConversationUsage, rememberCloudTelemetry };
+export { inspectConversation, inspectUsage, readUsageData, readBgWallpaper, readInputPet, readLaunchPanel, saveBgWallpaper, saveLaunchWallpaper, savePetImage, UI_HTML, parseGenRow, parseUsageRow, readConversationSnapshot, readConversationTimeline, readConversationUsage, rememberCloudTelemetry };
 
 const isMain = (() => {
   try {
@@ -879,11 +944,20 @@ export async function startPanel(loadSdk = () => import('sidecar_sdk'), env = pr
   }, 'POST');
   app.api('/api/usage', (data) => inspectUsage(settingsStore.read(), data?.conversationId ?? app.config?.conversationId ?? ''), 'POST');
   app.api('/api/settings', (data) => {
-    const wasExporting = settingsStore.read().exportQuotaJson === true;
+    const prevPrefs = settingsStore.read();
+    const wasExporting = prevPrefs.exportQuotaJson === true;
+    const wasHistory = prevPrefs.showQuotaHistory === true;
     const prefs = settingsStore.update(data);
     if (wasExporting && !prefs.exportQuotaJson) quotaExporter.clear();
     if (!wasExporting && prefs.exportQuotaJson && cachedQuota !== null && lastQuotaSuccessAt > 0) {
       quotaExporter.publish(cachedQuota.quotaGroups, lastQuotaSuccessAt);
+    }
+    if (wasHistory && prefs.showQuotaHistory !== true) quotaHistory.releaseMemory();
+    if (!wasHistory && prefs.showQuotaHistory === true && accountLookupDone && cachedQuota !== null && lastQuotaSuccessAt > 0) {
+      quotaHistory.record(cachedQuota.quotaGroups, lastQuotaSuccessAt, {
+        accountId: cachedAccountId || 'default',
+        cloudPaygo: cachedQuota.cloudPaygo === true,
+      });
     }
     usageLifecycle.sync(prefs);
     syncQuotaActivity();
@@ -998,6 +1072,7 @@ if (isMain && (process.env.ANTIGRAVITY_LS_ADDRESS || process.env.ANTIGRAVITY_SID
     stopLsWatchdog();
     stopWatching();
     if (sidebarIdleTimer) { clearTimeout(sidebarIdleTimer); sidebarIdleTimer = null; }
+    quotaHistory.flush();
     quotaScheduler.dispose();
     clearInterval(petTimer);
     desktopPet?.stop();

@@ -1,12 +1,13 @@
 import { DEFAULT_SETTINGS } from './settings.mjs';
 import { createPresentation, getPresentationScript } from './ui.mjs';
 import { createUsagePresentation } from './usage_ui.mjs';
+import { createQuotaHistoryPresentation, QUOTA_HISTORY_CSS } from './quota_history_ui.mjs';
 import { EFFORT_BAR_CSS, EFFORT_TRACK_MARKUP } from './effort_bar.mjs';
 import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 187;
+export const PANEL_VERSION = 188;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -66,6 +67,7 @@ const PV_CARD_PREVIEW = {
   showUsageActivity: `<div class="pv-usage-heat">${[0, 1, 0, 2, 3, 1, 0, 4, 2, 1, 3, 0, 1, 2, 4, 3, 1, 2].map(level => `<i class="usage-cell" data-level="${level}"></i>`).join('')}</div>`,
   showModelUsage: `<div class="pv-usage-bars">${[[5, 3], [8, 2], [4, 6], [9, 5], [6, 2], [10, 7], [7, 4], [3, 2]].map(([lower, upper]) => `<span><i style="height:${upper}px;background:#e86a24"></i><i style="height:${lower}px;background:#388bfd"></i></span>`).join('')}</div>`,
   showContextHistory: `<div class="pv-ctx-history"><svg width="92" height="18" viewBox="0 0 92 18" fill="none"><path d="M2 15 L18 11 L34 4 L40 14 L58 8 L74 3 L80 12 L90 9 L90 17 L2 17 Z" fill="rgba(56,139,253,0.16)"/><polyline points="2,15 18,11 34,4 40,14 58,8 74,3 80,12 90,9" stroke="#388bfd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="14" r="2.2" fill="#d4940a"/><circle cx="80" cy="12" r="2.2" fill="#d4940a"/></svg></div>`,
+  showQuotaHistory: `<div class="pv-qh-bars">${[16, 12, 8, 2, 0, 16, 14, 10].map((h, i) => `${i === 5 ? '<span class="pv-qh-reset"></span>' : ''}<span class="pv-qh-col">${h === 0 ? '<i class="pv-qh-gap"></i>' : `<i style="height:${h}px"></i>`}</span>`).join('')}</div>`,
 };
 
 const renderScopeHeader = (scope, titleKey, capsuleKey, sidebarKey) => `
@@ -157,6 +159,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
   const launch = hasComposer('readLaunchPanel') && hasRoute('/api/launch-wallpaper');
   const wallpaper = hasComposer('readBgWallpaper') && hasRoute('/api/bg-wallpaper');
   const inputPet = hasComposer('readInputPet') && hasRoute('/api/pet-image');
+  const quotaHistory = hasRoute('/api/quota-history');
   const ideMaintenance = ['check', 'install', 'repair', 'data-directory', 'updates']
     .filter(action => hasRoute('/api/ide/' + (action === 'updates' ? 'check' : action)))
     .map(action => `<button type="button" data-ide-action="${action}"${action === 'updates' ? ' aria-pressed="false"' : ''}></button>`).join('');
@@ -851,10 +854,10 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-foot > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .usage-legend { display: inline-flex; flex-shrink: 0; align-items: center; gap: 3px; }
     .usage-nav { display: flex; align-items: center; gap: 4px; min-height: 20px; font-size: 11.5px; color: var(--muted-foreground, #8e8e93); }
-    .usage-nav button[data-usage-shift] { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
-    .usage-nav button[data-usage-shift]:hover:enabled { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
-    .usage-nav button[data-usage-shift]:disabled { opacity: .35; cursor: default; }
-    .usage-nav button[data-usage-shift]:focus-visible { outline: 2px solid #388bfd; outline-offset: 1px; }
+    .usage-nav button[data-usage-shift], .usage-nav button[data-qh-shift] { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+    .usage-nav button[data-usage-shift]:hover:enabled, .usage-nav button[data-qh-shift]:hover:enabled { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
+    .usage-nav button[data-usage-shift]:disabled, .usage-nav button[data-qh-shift]:disabled { opacity: .35; cursor: default; }
+    .usage-nav button[data-usage-shift]:focus-visible, .usage-nav button[data-qh-shift]:focus-visible { outline: 2px solid var(--agy-theme-accent, #3b82f6); outline-offset: 1px; }
     .usage-range { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; height: 20px; padding: 0 5px; font-size: 11.5px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     button.usage-range { gap: 3px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background .1s ease, color .1s ease; }
     button.usage-range:hover, button.usage-range[aria-expanded="true"] { color: var(--foreground, #ebebeb); background: color-mix(in srgb, var(--foreground, #ebebeb) 8%, transparent); }
@@ -928,6 +931,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .usage-tip-v { flex: none; font-weight: 500; color: color-mix(in srgb, var(--foreground, #ebebeb) 92%, transparent); white-space: nowrap; }
     .usage-tip-foot { margin-top: 6px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--border, rgba(142, 142, 147, 0.24)) 70%, transparent); font-size: 10.5px; color: var(--muted-foreground, #8e8e93); overflow-wrap: anywhere; }
     .usage-tip-prose { color: color-mix(in srgb, var(--foreground, #ebebeb) 90%, transparent); overflow-wrap: anywhere; }
+    ${QUOTA_HISTORY_CSS}
     @container stats (width < 420px) {
       .usage-block:not([hidden]) ~ .usage-block:not([hidden]) { padding-top: calc(var(--agy-section-gap, 6px) + 2px); border-top: 1px solid var(--border, rgba(142, 142, 147, 0.24)); }
     }
@@ -1055,7 +1059,13 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-usage-bars i { display: block; }
     [data-setting-card="showUsageActivity"][data-checked="false"] .pv-usage-heat,
     [data-setting-card="showModelUsage"][data-checked="false"] .pv-usage-bars,
+    [data-setting-card="showQuotaHistory"][data-checked="false"] .pv-qh-bars,
     [data-setting-card="showContextHistory"][data-checked="false"] .pv-ctx-history { opacity: .4; }
+    .pv-qh-bars { display: flex; align-items: flex-end; gap: 2px; height: 18px; transition: opacity .18s ease; }
+    .pv-qh-col { display: flex; align-items: flex-end; width: 4px; height: 100%; }
+    .pv-qh-col > i { display: block; width: 100%; border-radius: 1.5px 1.5px 0 0; background: var(--agy-theme-accent, #3b82f6); }
+    .pv-qh-col > i.pv-qh-gap { height: 100%; border-radius: 1px; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--muted-foreground, #8e8e93) 22%, transparent) 0 1.5px, transparent 1.5px 3.5px); }
+    .pv-qh-reset { width: 0; height: 18px; border-left: 1px dashed color-mix(in srgb, var(--muted-foreground, #8e8e93) 75%, transparent); }
     .pv-ctx-history { display: flex; align-items: center; transition: opacity .18s ease; }
     @media (prefers-reduced-motion: reduce) { .pv-ctx-history { transition: none; } }
     .ctx-hist-box { margin-top: var(--agy-section-gap, 6px); padding-top: var(--agy-section-gap, 6px); border-top: 1px solid var(--border, rgba(142, 142, 147, 0.24)); }
@@ -1409,6 +1419,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       <section class="stats-usage" id="usage-root" hidden>
         <div class="usage-block" id="usage-activity" hidden></div>
         <div class="usage-block" id="usage-models" hidden></div>
+        <div class="usage-block" id="usage-quota-history" hidden></div>
       </section>
       <div class="usage-calendar" id="usage-calendar" role="dialog" aria-modal="false" hidden></div>
     </div>
@@ -1731,6 +1742,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     ${renderScopeHeader('usage', 'usageSection', 'showUsageCapsule', 'showUsageSidebar')}
     ${renderCheckCard({ id: 'setting-usage-activity', helpId: 'usage-scope', key: 'showUsageActivity', tip: 'usageSectionTip', checked: DEFAULT_SETTINGS.showUsageActivity })}
     ${renderCheckCard({ id: 'setting-model-usage', key: 'showModelUsage', checked: DEFAULT_SETTINGS.showModelUsage })}
+    ${quotaHistory ? renderCheckCard({ id: 'setting-quota-history', helpId: 'quota-history-scope', key: 'showQuotaHistory', tip: 'showQuotaHistoryTip', checked: DEFAULT_SETTINGS.showQuotaHistory }) : ''}
     ${renderCheckCard({ id: 'setting-usage-tooltip-delay', helpId: 'usage-tooltip-delay', key: 'usageTooltipDelay', tip: 'usageTooltipDelayTip', checked: DEFAULT_SETTINGS.usageTooltipDelay })}
 
     ${renderScopeHeader('alert', 'alertCapsuleSection', 'showAlertCapsule', 'showAlertSidebar')}
@@ -2063,6 +2075,8 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     ${getPresentationScript()}
     const presentation = globalThis.__agyCapsulePresentation;
     const usageUi = (${createUsagePresentation.toString()})(presentation.formatTokens, presentation.escapeHtml);
+    const quotaHistoryUi = (${createQuotaHistoryPresentation.toString()})(presentation.formatGroupTitle, presentation.escapeHtml);
+    const quotaHistorySupported = ${quotaHistory};
     const motionThemesApi = (${createMotionThemes.toString()})();
     const FX_ICONS = ${JSON.stringify(FX_ICON_SVG)};
     ${renderFieldEditor.toString()}
@@ -2097,7 +2111,16 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     let usageAnchor = null;
     let usageCalendarOpen = false;
     let usageCalendarCursor = null;
-    const usageKeys = { activity: '', models: '' };
+    const usageKeys = { activity: '', models: '', quotaHistory: '' };
+    let qhData = null;
+    let qhDueAt = 0;
+    let qhBusy = false;
+    let qhPool = '';
+    let qhWindow = '5h';
+    let qhShift = 0;
+    let qhConfirmClear = false;
+    let qhConfirmTimer = null;
+    let qhClearError = false;
     let usageTipTarget = null;
     let usageTipTimer = null;
     let usageTipPending = null;
@@ -2224,11 +2247,19 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
     function usageBlocks() {
       const enabled = prefs.showUsageSidebar !== false;
-      return { activity: enabled && prefs.showUsageActivity === true, models: enabled && prefs.showModelUsage === true };
+      return {
+        activity: enabled && prefs.showUsageActivity === true,
+        models: enabled && prefs.showModelUsage === true,
+        quotaHistory: enabled && quotaHistorySupported && prefs.showQuotaHistory === true,
+      };
+    }
+    function usageTokensEnabled() {
+      const shown = usageBlocks();
+      return shown.activity || shown.models;
     }
     function usageEnabled() {
       const shown = usageBlocks();
-      return shown.activity || shown.models;
+      return shown.activity || shown.models || shown.quotaHistory;
     }
     function positionUsageCalendar() {
       const cal = document.getElementById('usage-calendar');
@@ -2304,6 +2335,27 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         hideUsageTip();
         block.innerHTML = name === 'activity' ? usageUi.activityHtml(usageData, views.activity) : usageUi.modelsHtml(usageData, views.models);
       }
+      const qhBlock = document.getElementById('usage-quota-history');
+      if (qhBlock) {
+        if (qhBlock.hidden === shown.quotaHistory) qhBlock.hidden = !shown.quotaHistory;
+        if (shown.quotaHistory) {
+          const qhViewOpts = {
+            pool: qhPool,
+            window: qhWindow,
+            shift: qhShift,
+            language: document.body.dataset.language,
+            confirmClear: qhConfirmClear,
+            clearError: qhClearError,
+            nowSec: qhData?.nowSec || Math.floor(Date.now() / 1000),
+          };
+          const qhKey = JSON.stringify([qhData, qhViewOpts]);
+          if (qhKey !== usageKeys.quotaHistory) {
+            usageKeys.quotaHistory = qhKey;
+            hideUsageTip();
+            qhBlock.innerHTML = quotaHistoryUi.quotaHistoryHtml(qhData, qhViewOpts);
+          }
+        }
+      }
       if (usageCalendarOpen) renderUsageCalendar();
     }
     function isSidebarVisible() {
@@ -2311,7 +2363,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       return !document.hidden && window.innerWidth > 0 && window.innerHeight > 0;
     }
     async function refreshUsage() {
-      if (!isSidebarVisible() || usageBusy || savingSettings || panelLocked || !usageEnabled() || sidebarView !== 'stats' || Date.now() < usageDueAt) return;
+      if (!isSidebarVisible() || usageBusy || savingSettings || panelLocked || !usageTokensEnabled() || sidebarView !== 'stats' || Date.now() < usageDueAt) return;
       usageBusy = true;
       try {
         const urlParams = new URLSearchParams(window.location.search);
@@ -2329,7 +2381,75 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         usageBusy = false;
       }
     }
+    async function refreshQuotaHistory() {
+      if (!isSidebarVisible() || qhBusy || savingSettings || panelLocked || !usageBlocks().quotaHistory || sidebarView !== 'stats' || Date.now() < qhDueAt) return;
+      qhBusy = true;
+      try {
+        const d = await (await postApi('/api/quota-history', {}, AbortSignal.timeout(10000))).json();
+        if (d?.enabled === false) { qhDueAt = 0; return; }
+        if (!Array.isArray(d.pools)) throw new Error('quota history unavailable');
+        qhData = d;
+        qhDueAt = Date.now() + 60000;
+        renderUsage();
+      } catch {
+        qhDueAt = Date.now() + 10000;
+      } finally {
+        qhBusy = false;
+      }
+    }
+    async function clearQuotaHistory() {
+      if (!quotaHistorySupported || qhBusy) return;
+      qhBusy = true;
+      try {
+        const d = await (await postApi('/api/quota-history', { action: 'clear' }, AbortSignal.timeout(10000))).json();
+        if (!d || d.ok === false || d.cleared !== true) {
+          qhClearError = true;
+          if (Array.isArray(d?.pools)) qhData = d;
+          renderUsage();
+          return;
+        }
+        qhClearError = false;
+        if (Array.isArray(d?.pools)) qhData = d;
+        else qhData = { version: 1, nowSec: Math.floor(Date.now() / 1000), pools: [] };
+        qhShift = 0;
+        qhDueAt = Date.now() + 60000;
+        renderUsage();
+      } catch {
+        qhClearError = true;
+        renderUsage();
+      } finally {
+        qhBusy = false;
+      }
+    }
     document.getElementById('usage-root').addEventListener('click', event => {
+      const qhControl = event.target?.closest?.('[data-qh-window], [data-qh-pool], [data-qh-shift], [data-qh-clear]');
+      const qhDs = qhControl && !qhControl.disabled ? qhControl.dataset : null;
+      if (qhDs && ('qhWindow' in qhDs || 'qhPool' in qhDs || 'qhShift' in qhDs || 'qhClear' in qhDs)) {
+        if ('qhClear' in qhDs) {
+          if (qhConfirmClear) {
+            if (qhConfirmTimer) { clearTimeout(qhConfirmTimer); qhConfirmTimer = null; }
+            qhConfirmClear = false;
+            void clearQuotaHistory();
+          } else {
+            qhClearError = false;
+            qhConfirmClear = true;
+            if (qhConfirmTimer) clearTimeout(qhConfirmTimer);
+            qhConfirmTimer = setTimeout(() => { qhConfirmTimer = null; qhConfirmClear = false; renderUsage(); }, 4000);
+            renderUsage();
+          }
+          return;
+        }
+        qhClearError = false;
+        const { qhWindow: winVal, qhPool: poolVal, qhShift: shiftVal } = qhDs;
+        if (winVal) { qhWindow = winVal; qhShift = 0; }
+        if (poolVal) { qhPool = poolVal; qhShift = 0; }
+        if (shiftVal) { qhShift = Math.min(0, qhShift + Number(shiftVal)); }
+        qhConfirmClear = false;
+        renderUsage();
+        const usedQh = document.querySelector(winVal ? '[data-qh-window="' + winVal + '"]' : poolVal ? '[data-qh-pool="' + poolVal + '"]' : '[data-qh-shift="' + shiftVal + '"]');
+        (usedQh?.disabled ? document.querySelector('[data-qh-shift]:enabled') : usedQh)?.focus();
+        return;
+      }
       const control = event.target?.closest?.('[data-usage-scale], [data-usage-period], [data-usage-shift], [data-usage-calendar-toggle]');
       if (!control || control.disabled) return;
       if ('usageCalendarToggle' in control.dataset) {
@@ -3311,7 +3431,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       for (const k of ['quotaIndicator', 'resetFormat', 'hideUnavailableQuota', 'highlightActiveModel']) setDim(k, quotaBothOff);
       const usageCap = prefs.showUsageCapsule === true;
       const usageSide = prefs.showUsageSidebar === true;
-      for (const k of ['showUsageActivity', 'showModelUsage']) setDim(k, !usageSide);
+      for (const k of ['showUsageActivity', 'showModelUsage', 'showQuotaHistory']) setDim(k, !usageSide);
       setDim('usageTooltipDelay', !usageCap && !usageSide);
       const alertBothOff = prefs.showAlertCapsule === false && prefs.showAlertSidebar === false;
       for (const k of ['showRequestErrors', 'showQueueWarnings']) setDim(k, alertBothOff);
@@ -3435,9 +3555,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     }
     let pendingPatch = null;
     let savedUsageTouched = false;
-    function touchesUsageSetting(patch) { return patch != null && ('showUsageActivity' in patch || 'showModelUsage' in patch || 'showUsageSidebar' in patch); }
+    function touchesUsageSetting(patch) { return patch != null && ('showUsageActivity' in patch || 'showModelUsage' in patch || 'showQuotaHistory' in patch || 'showUsageSidebar' in patch); }
     async function saveSettings(patch) {
-        if (patch != null && !('showUsageSidebar' in patch) && (patch.showUsageActivity === true || patch.showModelUsage === true)) {
+        if (patch != null && !('showUsageSidebar' in patch) && (patch.showUsageActivity === true || patch.showModelUsage === true || patch.showQuotaHistory === true)) {
           patch = { ...patch, showUsageSidebar: true };
         }
         if (touchesUsageSetting(patch)) savedUsageTouched = true;
@@ -3478,8 +3598,14 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
           savingSettings = false;
           updateControlState();
           if (triggerUsage && usageEnabled()) {
-            usageDueAt = 0;
-            void refreshUsage();
+            if (usageTokensEnabled()) {
+              usageDueAt = 0;
+              void refreshUsage();
+            }
+            if (usageBlocks().quotaHistory) {
+              qhDueAt = 0;
+              void refreshQuotaHistory();
+            }
           }
         }
     }
@@ -4470,6 +4596,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       };
       // The usage history keeps its own, slower pace and never holds up this poll.
       void refreshUsage();
+      void refreshQuotaHistory();
       try {
         const projectId = window.sidecar?.projectId ?? new URLSearchParams(location.search).get('projectId');
         const res = await postApi('/api/context', { conversationId: convId, projectId }, AbortSignal.timeout(6000), isCurrent);

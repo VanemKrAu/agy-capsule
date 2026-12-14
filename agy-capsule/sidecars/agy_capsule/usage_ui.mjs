@@ -144,9 +144,10 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
     for (const column of columns) for (const cell of column.cells) cell.level = heatLevel(cell.tokens, max);
     return { scale: scale === 'week' ? 'week' : 'day', columns };
   }
-  function activityHtml(data, { today = localDay(), scale = 'day', language = 'en' } = {}) {
+  function activityHtml(data, { today = localDay(), scale = 'day', language = 'en', titleControl = '' } = {}) {
     const t = dictionaries[language] || dictionaries.en;
-    const head = `<div class="usage-head"><span class="usage-title"${tipAttr({ prose: t.usageScopeTip })}>${escapeHtml(t.usageActivity)}</span><span class="usage-seg" role="group">`
+    const title = `<span class="usage-title"${tipAttr({ prose: t.usageScopeTip })}>${escapeHtml(t.usageActivity)}</span>`;
+    const head = `<div class="usage-head">${titleControl || title}<span class="usage-seg" role="group">`
       + [['day', t.usageDaily], ['week', t.usageWeekly]].map(([value, label]) => `<button type="button" data-usage-scale="${value}" aria-pressed="${value === scale}">${escapeHtml(label)}</button>`).join('')
       + '</span></div>';
     if (!data) return head + `<div class="usage-note">${escapeHtml(t.usageLoading)}</div>`;
