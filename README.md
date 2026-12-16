@@ -1,16 +1,28 @@
-# agy-capsule
+<p align="center">
+  <img src="agy-capsule/logo.svg" width="76" alt="" />
+</p>
 
-**中文** | [English](./README.en.md)
+<h1 align="center">agy-capsule</h1>
 
-在 Antigravity 输入框底栏显示上下文占用、多模型配额、缓存状态和生成速度，悬停胶囊即可查看面板详情，点击胶囊即可固定面板。还支持可自定义的模型菜单、用量统计、对话时间轴、启动面板和桌宠。
+<p align="center">
+  <b>给 Antigravity 的输入框加一行状态栏。</b><br />不用离开对话，就能看到上下文占用、额度重置时间和首字等待时长。
+</p>
 
-**VS Code 预览版**：[下载 0.2.12 VSIX](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix)，按[启动说明](./ide/README.md#vs-code-桌面版)开启侧栏胶囊。桌面版更新不会自动安装扩展。
-
-使用的是 **Antigravity IDE 独立编辑器** 或 **VS Code 的 Google Antigravity 侧栏**？两者共用 `agy-capsule-ide`，见 [安装与使用](./ide/README.md)。独立 IDE 也可通过 [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) 安装。下文介绍桌面 App 版。
+<p align="center">
+  <b>中文</b> · <a href="./README.en.md">English</a> · <a href="#安装">安装</a> · <a href="#上下文">功能介绍</a> · <a href="#常见问题">常见问题</a> · <a href="https://github.com/Lumidarin/agy-capsule/releases">Releases</a>
+</p>
 
 <p align="center">
   <img src="assets/readme/hero.gif" width="100%" alt="依次悬停上下文、配额和请求失败胶囊（无鼠标），弹出对应面板" />
 </p>
+
+<p align="center">
+  悬停看详情，点击固定面板。上图依次展示上下文、额度和请求失败。
+</p>
+
+**VS Code 预览版**：[下载 0.2.12 VSIX](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix)，按[启动说明](./ide/README.md#vs-code-桌面版)开启侧栏胶囊。桌面版更新不会自动安装扩展。
+
+使用的是 **Antigravity IDE 独立编辑器** 或 **VS Code 的 Google Antigravity 侧栏**？两者共用 `agy-capsule-ide`，见 [安装与使用](./ide/README.md)。独立 IDE 也可通过 [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) 安装。下文介绍桌面 App 版。
 
 宣传片（v1.4，也可以在 [B 站](https://www.bilibili.com/video/BV1bayvz5Ey1/) 观看）：
 
@@ -79,6 +91,10 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 关闭「模型」页顶部的「退回原生模型胶囊」，即可在底栏原位替换原生模型按钮。插件面板保留原生外观，直接点击模型会继承当前强度。增强模型菜单也支持从宿主提供的选项中选择自定义 Agent。退回原生时，本页功能暂时停用，已选设置会保留。
 
+<p align="center">
+  <img src="assets/readme/models.gif" width="300" alt="切换 Claude 和 Gemini 并调整思考强度" />
+</p>
+
 ☑ **隐藏模型标签**：隐藏菜单中的 `New`、`Notice` 等标签徽章。
 
 ☑ **隐藏默认强度**：在下拉模型列表中隐藏档位预览（底栏当前档位与右侧展开的子菜单照常显示，直接点击仍按规则继承强度）。
@@ -93,6 +109,10 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 侧栏统计页底部的可选区块，也可在底栏显示用量胶囊。各项默认关闭。
 
+<p align="center">
+  <img src="assets/readme/usage.png" width="370" alt="每日 Token 热力图和按模型拆分的堆叠柱状图" />
+</p>
+
 ☑ **今日用量胶囊**：在输入框底栏显示今日 Token 用量，独立于侧栏的统计图。
 
 ☑ **套餐额度历史**（桌面端，默认关闭）：在设置的「用量」中开启，本地记录官方 5 小时和每周额度。侧栏可清空；用量胶囊用双向箭头切换查看。
@@ -106,6 +126,10 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 ## 启动面板
 
 仅桌面 App；IDE 版（`agy-capsule-ide`）不支持。默认关闭，在侧栏「设置 → 启动面板」开启。
+
+<p align="center">
+  <img src="assets/readme/launcher.png" width="100%" alt="启动面板示例：橙色插画壁纸，左下角显示问候、额度和模型占比" />
+</p>
 
 新对话页的输入框上方显示一张卡片：问候语、各额度池的 5 小时与每周剩余、今日 / 本周用量与本周缓存命中，按周 / 月 / 全部切换的模型占比，以及近一年的 Token 活动图。额度条上的刻度是「按时间匀速用完」时应剩的位置：刻度落在色条内（显示为缺口）表示用得比匀速慢，落在色条外（显示为同色竖线）表示用得快。
 
@@ -125,9 +149,17 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 ☑ **Windows 桌面**：独立于输入框的小桌宠，可以拖动位置，查看当前会话活动或发起新对话，仅 Windows 支持。
 
+<p align="center">
+  <img src="assets/readme/gemini-pet.gif" width="210" alt="Windows 桌面上的 Gemini 桌宠动作演示" />
+</p>
+
 ## 聊天窗口
 
 ☑ **右侧对话时间轴**：在对话右边缘显示极简刻度线，悬停查看消息首行摘要与时间，点击快捷跳转。默认开启。
+
+<p align="center">
+  <img src="assets/readme/timeline.png" width="100%" alt="右侧时间轴悬停预览第 3 条消息「加一个夜间模式」" />
+</p>
 
 ☑ **气泡颜色跟随主题色**：对话气泡和 AI 回复竖线随主题色变化，也可通过消息旁的圆点单独调整颜色和标记，并同步至时间轴。
 

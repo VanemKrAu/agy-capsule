@@ -1,16 +1,28 @@
-# agy-capsule
+<p align="center">
+  <img src="agy-capsule/logo.svg" width="76" alt="" />
+</p>
 
-[中文](./README.md) | **English**
+<h1 align="center">agy-capsule</h1>
 
-Context usage, multi-model quotas, cache status and generation speed in the Antigravity composer footer. Hover a capsule to see its panel; click it to pin the panel open. Also includes a customizable model menu, usage history, conversation timeline, launch panel and pets.
+<p align="center">
+  <b>A status bar for your Antigravity composer.</b><br />See how much context is left, when quotas reset and how long you’ve been waiting.
+</p>
 
-**VS Code Preview**: [Download the 0.2.12 VSIX](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix) and follow the [launch instructions](./ide/README.md#vs-code-desktop). Desktop updates do not install the extension.
-
-Using **standalone Antigravity IDE** or **Google Antigravity in VS Code**? Both use the same `agy-capsule-ide` extension. See the [installation guide](./ide/README.md), or use [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) for Standalone. The rest of this page describes the desktop App.
+<p align="center">
+  <a href="./README.md">中文</a> · <b>English</b> · <a href="#installation">Install</a> · <a href="#context">Features</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/Lumidarin/agy-capsule/releases">Releases</a>
+</p>
 
 <p align="center">
   <img src="assets/readme/hero.gif" width="100%" alt="Hovering the context, quota and request-failure capsules in turn to open their panels" />
 </p>
+
+<p align="center">
+  Hover for details. Click to pin a panel. The demo cycles through context, quota and a failed request.
+</p>
+
+**VS Code Preview**: [Download the 0.2.12 VSIX](https://github.com/Lumidarin/agy-capsule/releases/download/v1.9.0/agy-capsule-ide-0.2.12.vsix) and follow the [launch instructions](./ide/README.md#vs-code-desktop). Desktop updates do not install the extension.
+
+Using **standalone Antigravity IDE** or **Google Antigravity in VS Code**? Both use the same `agy-capsule-ide` extension. See the [installation guide](./ide/README.md), or use [Open VSX](https://open-vsx.org/extension/lumidarin/agy-capsule-ide/) for Standalone. The rest of this page describes the desktop App.
 
 Promo video (v1.4, also on [Bilibili](https://www.bilibili.com/video/BV1bayvz5Ey1/)):
 
@@ -79,6 +91,10 @@ Shared on the third footer capsule (request failures take priority when both are
 
 Turn off **Revert to native model capsule** at the top of the Models tab to replace the footer’s model button with a panel that matches the native look. Click a model to keep your current effort level. The enhanced model menu also supports choosing custom agents from the host's available options. Reverting pauses the features on this tab without changing your saved choices.
 
+<p align="center">
+  <img src="assets/readme/models.gif" width="300" alt="Switching between Claude and Gemini and adjusting effort" />
+</p>
+
 ☑ **Hide model tags**: Hides tag badges such as `New` and `Notice` inside the dropdown.
 
 ☑ **Hide default effort**: Hides effort previews in the model dropdown list (the footer button and hover effort submenu still show tiers, and direct clicks still inherit your current effort).
@@ -93,6 +109,10 @@ Turn off **Revert to native model capsule** at the top of the Models tab to repl
 
 Optional sections at the bottom of the sidebar’s Statistics page, plus an optional footer capsule. All are off by default.
 
+<p align="center">
+  <img src="assets/readme/usage.png" width="370" alt="Daily token heatmap and stacked bars by model" />
+</p>
+
 ☑ **Today's usage capsule**: Shows today's token usage in the composer footer, independently of the sidebar charts.
 
 ☑ **Plan quota history** (desktop, off by default): Enable it under Settings → Usage to record official 5-hour and weekly quotas locally. Clear history in the sidebar, or use the swap arrows to view it in the usage capsule.
@@ -106,6 +126,10 @@ Optional sections at the bottom of the sidebar’s Statistics page, plus an opti
 ## Launch panel
 
 Desktop App only; the IDE edition (`agy-capsule-ide`) does not support it. Off by default; turn it on under Settings → Launch panel in the sidebar.
+
+<p align="center">
+  <img src="assets/readme/launcher.png" width="100%" alt="Launch panel with an illustrated wallpaper and a lower-left quota and usage card" />
+</p>
 
 On the New Conversation page, a card above the input box shows a greeting, the 5-hour and weekly quota left in each pool, today's and this week's usage with this week's cache share, each model's share of tokens (switch between week, month and all time), and the last year of token activity. The mark on each quota bar is where an even pace would leave you: a gap inside the coloured bar means you are using quota more slowly than that, a line past its end means faster.
 
@@ -125,9 +149,17 @@ Experimental, desktop App only; the IDE edition does not support them. Off by de
 
 ☑ **Windows desktop**: An independent, draggable desktop pet for viewing chat activity or starting a new conversation. Windows only.
 
+<p align="center">
+  <img src="assets/readme/gemini-pet.gif" width="210" alt="Gemini desktop pet animations on Windows" />
+</p>
+
 ## Chat window
 
 ☑ **Conversation timeline**: Minimal ticks on the right edge of the chat; hover to preview the first line and timestamp, click to jump. On by default.
+
+<p align="center">
+  <img src="assets/readme/timeline.png" width="100%" alt="Timeline preview of the third message asking for dark mode" />
+</p>
 
 ☑ **Bubble color follows theme**: Applies the theme color to user bubbles and reply accents; individual messages can be colored and marked using their adjacent dot, with marks reflected in the timeline.
 
