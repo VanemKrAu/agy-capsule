@@ -7,7 +7,7 @@ import { createMotionThemes } from './motion_themes.mjs';
 import { createVersionPanel } from './version_ui.mjs';
 import { BUBBLE_COLOR_PRESETS } from './bubble_colors.mjs';
 
-export const PANEL_VERSION = 188;
+export const PANEL_VERSION = 189;
 const presentation = createPresentation();
 
 const PV_SVG = {
@@ -22,6 +22,10 @@ const PV_SVG = {
 };
 
 const PV_CARD_PREVIEW = {
+  showGitBranch: `<div class="pv-usage-cap-strip">
+    <span class="pv-pill pv-git"><svg class="pv-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3v12m12-6a9 9 0 0 1-9 9"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/></svg>fix/login</span>
+    <span class="pv-pill">${PV_SVG.db}42%</span><span class="pv-pill">${PV_SVG.clock}85%</span>
+  </div>`,
   highlightActiveModel: `<div class="pv-active-model">
     <div class="pv-qm-row pv-qm-active"><span class="pv-qm-name">Gemini<span class="pv-qm-dot"></span></span><span class="pv-qm-bar"><span style="width:85%"></span></span><span class="pv-qm-pct">85%</span></div>
     <div class="pv-qm-row pv-qm-other"><span class="pv-qm-name">Claude</span><span class="pv-qm-bar"><span style="width:60%"></span></span><span class="pv-qm-pct">60%</span></div>
@@ -154,6 +158,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
   const hasComposer = name => typeof composer[name] === 'function';
   const hasRoute = path => typeof routes[path] === 'function';
   const chat = hasComposer('sideChatEnabled');
+  const gitBranch = hasComposer('readGitBranch');
   const timeline = hasComposer('readTimeline');
   const bubbleColors = hasComposer('readBubbleColors') && hasComposer('readDefaultBubbleColor');
   const launch = hasComposer('readLaunchPanel') && hasRoute('/api/launch-wallpaper');
@@ -1052,6 +1057,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
     .pv-model-item[data-active="true"] { border-color: #4ea84e; background: color-mix(in srgb, #4ea84e 14%, var(--card, #222225)); }
     .pv-model-empty { font-size: 11.5px; color: var(--muted-foreground, #8e8e93); padding: 2px 2px 0; }
     .pv-usage-cap-strip { display: inline-flex; align-items: center; gap: 4px; }
+    [data-setting-card="showGitBranch"][data-checked="false"] .pv-git { display: none; }
     .pv-pill-usage { transition: opacity .18s ease; }
     .pv-usage-heat { display: flex; gap: 2px; transition: opacity .18s ease; }
     .pv-usage-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; transition: opacity .18s ease; }
@@ -1767,8 +1773,9 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
       </div>
     </div>
 
-    ${chat || timeline || bubbleColors ? '<div class="settings-scope" data-settings-scope="chat" data-i18n="chatWindowSection"></div>' : ''}
+    ${chat || gitBranch || timeline || bubbleColors ? '<div class="settings-scope" data-settings-scope="chat" data-i18n="chatWindowSection"></div>' : ''}
     ${chat ? renderCheckCard({ id: 'setting-side-chat-capsules', helpId: 'side-chat-capsules', key: 'showSideChatCapsules', tip: 'sideChatCapsulesTip', checked: DEFAULT_SETTINGS.showSideChatCapsules }) : ''}
+    ${gitBranch ? renderCheckCard({ id: 'setting-git-branch', helpId: 'git-branch', key: 'showGitBranch', tip: 'gitBranchTip', checked: DEFAULT_SETTINGS.showGitBranch }) : ''}
     ${timeline ? renderCheckCard({ id: 'setting-timeline', helpId: 'timeline', key: 'showTimeline', tip: 'showTimelineTip', checked: DEFAULT_SETTINGS.showTimeline }) : ''}
     ${bubbleColors ? `<div class="setting-card pv-bubble-card metric-setting" data-setting-card="customBubbleColorEnabled" data-checked="${DEFAULT_SETTINGS.customBubbleColorEnabled}">
       <div class="setting-head">
@@ -2662,6 +2669,7 @@ export function createSidebarHtml({ version: CURRENT_VERSION, releasesUrl: RELEA
         { id: 'neon', label: 'Neon', baseName: 'Gemini 4 Neon' },
         { id: 'argon', label: 'Argon', baseName: 'Gemini 4 Argon' },
         { id: 'hydrogen', label: 'Hydrogen', baseName: 'Gemini 4 Hydrogen' },
+        { id: 'helium', label: 'Helium', baseName: 'Gemini 4 Helium' },
         { id: 'carbon', label: 'Carbon', baseName: 'Gemini 4 Carbon' },
         { id: 'flash', label: 'Flash', baseName: 'Gemini 3 Flash' },
         { id: 'claude', label: 'Claude', baseName: CLAUDE_MODELS[0] },

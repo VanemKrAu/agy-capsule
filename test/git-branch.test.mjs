@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { readGitBranch } from '../agy-capsule/sidecars/agy_capsule/git_branch.mjs';
+import { normalizeSettings } from '../agy-capsule/sidecars/agy_capsule/settings.mjs';
+
+test('Git branch is opt-in and reads the nearest checkout, including changes to HEAD', t => {
+  assert.equal(normalizeSettings({}).showGitBranch, false);
+  assert.equal(normalizeSettings({ showGitBranch: true }).showGitBranch, true);
+  const root = mkdtempSync(join(tmpdir(), 'agy git-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, '目录 #1');
+  mkdirSync(path);
+  const uri = pathToFileURL(path).href;
+  assert.equal(readGitBranch(uri), null);
+  assert.equal(readGitBranch('vscode-remote://ssh-remote/home/test'), null);
+  mkdirSync(join(root, '.git'));
+  writeFileSync(join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  assert.deepEqual(readGitBranch(uri), { ref: 'main', path, worktree: false, detached: false });
+  const admin = join(root, '.git', 'worktrees', 'other');
+  mkdirSync(admin, { recursive: true });
+  writeFileSync(join(path, '.git'), 'gitdir: ../.git/worktrees/other\n');
+  assert.equal(readGitBranch(uri), null, 'never fall back to a parent repository for a broken checkout');
+  writeFileSync(join(admin, 'HEAD'), 'ref: refs/heads/fix/login\r\n');
+  assert.equal(readGitBranch(uri).worktree, false, 'a gitfile alone can also mean a submodule');
+  writeFileSync(join(admin, 'commondir'), '../..\n');
+  assert.deepEqual(readGitBranch(uri), { ref: 'fix/login', path, worktree: true, detached: false });
+  const ref = 'abcde12345'.repeat(4);
+  writeFileSync(join(admin, 'HEAD'), ref + '\n');
+  assert.deepEqual(readGitBranch(uri), { ref, path, worktree: true, detached: true });
+});

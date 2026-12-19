@@ -261,7 +261,8 @@ test('sidebar settings use flat dividers, same-row appearance blocks, refined ca
   assert.ok(!UI_HTML.includes('class="settings-note"'));
   assert.match(settingsHtml, /data-setting-card="language"[\s\S]*?class="setting-help-dot"[\s\S]*?id="help-language-scope"[^>]*data-i18n="languageScopeNote"/);
   assert.match(settingsHtml, /name="showGeminiResets"[^>]*aria-describedby=[\s\S]*?data-i18n="showGeminiResetsTip"/);
-  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 20 : 19, 'includes Gemini resets, quota export, quota history, usage tooltip delay, native model capsule, bubble color, timeline, launch panel, bg wallpaper, input pet and ssh bridge help dots');
+  assert.match(settingsHtml, /name="showGitBranch"[^>]*aria-describedby="help-git-branch"[\s\S]*?data-i18n="gitBranchTip"/);
+  assert.equal((settingsHtml.match(/class="setting-help-dot"/g) || []).length, petCard ? 21 : 20, 'includes Git branch and the optional desktop pet help dots');
   assert.ok(UI_HTML.includes('data-preview-group="turn"') && !UI_HTML.includes('data-preview-group="request"'));
   assert.equal(ui.dictionaries.en.showRequestMetrics, 'Last request');
   assert.equal(ui.dictionaries.en.turnMetrics, 'Last turn');
@@ -462,7 +463,7 @@ test('failure panel shares matched height and quota-style placement; countdown s
 test('help dots, disabled option controls, turn preview short labels, and convId validation stay consistent', async () => {
   const settingsHtml = UI_HTML.slice(UI_HTML.indexOf('<section class="settings'));
   const petCard = UI_HTML.includes('data-setting-card="showDesktopPet"');
-  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 20 : 19);
+  assert.equal((settingsHtml.match(/<span class="setting-help-dot" aria-hidden="true">\?<\/span>/g) || []).length, petCard ? 21 : 20);
   assert.doesNotMatch(settingsHtml, /<button[^>]*setting-help-dot/);
   assert.doesNotMatch(UI_HTML, /\.setting-help-dot\s*\{[^}]*margin-left:\s*auto/);
   assert.match(UI_HTML, /\.metric-setting > \.setting-head \{ justify-content: flex-start; \}/);

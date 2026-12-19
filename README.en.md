@@ -155,6 +155,8 @@ Experimental, desktop App only; the IDE edition does not support them. Off by de
 
 ## Chat window
 
+☐ **Git branch in footer** (desktop app, off by default). Enable it under **Settings → Chat window → Git branch in footer**. Each split pane shows the current branch of its chat’s folder, or a short commit hash for a detached HEAD. Hover to see the full branch name, folder path and whether the checkout is a linked worktree. Click the capsule to pin the panel, then click the branch name or path to copy it. The capsule stays hidden outside Git repositories and in chats with multiple workspaces.
+
 ☑ **Conversation timeline**: Minimal ticks on the right edge of the chat; hover to preview the first line and timestamp, click to jump. On by default.
 
 <p align="center">
@@ -333,6 +335,8 @@ Issues and pull requests are welcome. See the [contribution guide](./CONTRIBUTIN
 9. **Thanks to @ffainy ([Issue #36](https://github.com/Lumidarin/agy-capsule/issues/36))**: Suggesting quota JSON export for external desktop HUDs.
 10. **Thanks to @kj1534 ([PR #42](https://github.com/Lumidarin/agy-capsule/pull/42))**: Fixing one-click updates when the home or plugin parent directory contains a directory link.
 11. **Thanks to @ebrong ([PR #43](https://github.com/Lumidarin/agy-capsule/pull/43))**: Adding an independent update capsule switch.
+12. **Thanks to @1130752682** for measuring footer misalignment with custom fonts ([Issue #54](https://github.com/Lumidarin/agy-capsule/issues/54)) and tracking down and testing a fix for the native model picker flashing when switching chats ([Issue #55](https://github.com/Lumidarin/agy-capsule/issues/55)).
+13. **Thanks to @Apparux** for suggesting a per-chat Git branch and worktree capsule and explaining how to read the branch in [Issue #53](https://github.com/Lumidarin/agy-capsule/issues/53).
 
 ### Third-party projects
 

@@ -297,10 +297,12 @@ test('motionThemes classifies Gemini 5 elements (with Flash fallback), Claude 3 
   assert.deepEqual(mt.classifyModel('Gemini 4 Neon'), { family: 'gemini', element: 'neon' });
   assert.deepEqual(mt.classifyModel('Gemini 4 Argon'), { family: 'gemini', element: 'argon' });
   assert.deepEqual(mt.classifyModel('Gemini 4 Hydrogen'), { family: 'gemini', element: 'hydrogen' });
+  assert.deepEqual(mt.classifyModel('Gemini 4 Helium'), { family: 'gemini', element: 'helium' });
   assert.deepEqual(mt.classifyModel('Gemini 4 Carbon'), { family: 'gemini', element: 'carbon' });
   assert.deepEqual(mt.classifyModel('Gemini 3 Pro'), { family: 'gemini', element: 'flash' });
   assert.deepEqual(mt.classifyModel('Gemini 3 Flash'), { family: 'gemini', element: 'flash' });
   assert.deepEqual(mt.classifyModel('Orchestrator → Gemini 4 Argon'), { family: 'gemini', element: 'argon' });
+  assert.deepEqual(mt.classifyModel('Orchestrator → Gemini 4 Helium'), { family: 'gemini', element: 'helium' });
   assert.deepEqual(mt.classifyModel('Claude Opus 4.6'), { family: 'claude', element: 'opus' });
   assert.deepEqual(mt.classifyModel('Claude Sonnet 4.6'), { family: 'claude', element: 'sonnet' });
   assert.deepEqual(mt.classifyModel('Claude Haiku 4.5'), { family: 'claude', element: 'haiku' });
@@ -312,6 +314,8 @@ test('motionThemes classifies Gemini 5 elements (with Flash fallback), Claude 3 
   assert.equal(mt.dotColorFor('Claude Sonnet 4.6'), mt.CLAUDE_PALETTES.sonnet.accent);
   assert.equal(mt.dotColorFor('Claude Haiku 4.5'), mt.CLAUDE_PALETTES.haiku.accent);
   assert.equal(mt.dotColorFor('Gemini 4 Neon'), mt.GEMINI_PALETTES.neon.accent);
+  assert.equal(mt.dotColorFor('Gemini 4 Helium'), mt.GEMINI_PALETTES.helium.accent);
+  assert.equal(mt.dotColorFor('Gemini 4 Helium'), '#8cbce6');
   assert.equal(mt.dotColorFor('GPT-5.4 Codex'), '#8b5cf6');
   assert.equal(mt.dotColorFor('Gemini 3 Flash'), '#eab308');
   // Forcing Gemini animation style still preserves each model's own palette (never turns Claude into Flash yellow)

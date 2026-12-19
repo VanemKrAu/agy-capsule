@@ -236,7 +236,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     return next;
   };
   const state = trigger && read();
-  if (previous && (!state || previous.trigger !== trigger || previous.id !== state.conversationId)) {
+  if (previous && (!state || previous.trigger !== trigger)) {
     previous.dispose();
   }
   if (!state) return;
@@ -671,7 +671,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     sync() {
       if (root._modelPicker !== picker) return;
       const next = isCurrent() ? read() : null;
-      if (next && next.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed);
+      if (next) picker.refresh(next, currentCaption, currentUnconfirmed);
       else picker.dispose();
     },
     dispose() {
@@ -689,6 +689,18 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
       delete root._modelPicker;
     },
     refresh(next, caption, unconfirmed) {
+      if (next.conversationId !== picker.id) {
+        // The host reused the composer. Keep the button, but discard choices
+        // and menu callbacks belonging to the previous conversation.
+        clearTimeout(expiry);
+        clearHoverTimers();
+        close();
+        pending = queuedEffort = null;
+        rememberedEffort.clear();
+        status.textContent = '';
+        signature = undefined;
+        picker.id = next.conversationId;
+      }
       currentCaption = caption || currentCaption;
       currentUnconfirmed = unconfirmed || currentUnconfirmed;
       currentSelected = next.selected;
@@ -712,7 +724,9 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
         if (!currentEffortCaption) close();
         const queued = queuedEffort;
         queuedEffort = null;
-        if (queued && queued !== next.selected) queueMicrotask(() => void commitSelection(queued, 'effort'));
+        if (queued && queued !== next.selected) queueMicrotask(() => {
+          if (root._modelPicker === picker && picker.id === next.conversationId) void commitSelection(queued, 'effort');
+        });
       }
       const agentKey = next.agents ? [next.agents.items.map(item => [item.name, item.description]), next.agents.selected, currentCaption] : null;
       const key = JSON.stringify([next.items || next.labels, next.selected, next.orchestrator, pending, currentHidden, currentHideTags, currentHideDefaultEffort, currentShowModelDots, currentEffortCaption, currentEffortOptions?.title, agentKey]);
@@ -958,7 +972,7 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     }
     const current = read();
     if (!current || current.conversationId !== picker.id) {
-      picker.dispose();
+      picker.sync();
       return;
     }
     if (source === 'switch') {
@@ -980,25 +994,17 @@ export function syncModelPicker(root, footer, prefsOrEnabled, labels, findFooter
     status.textContent = '';
     picker.refresh(current, currentCaption, currentUnconfirmed);
     const fail = () => {
-      if (root._modelPicker !== picker || pending !== label) return;
+      if (root._modelPicker !== picker || picker.id !== current.conversationId || pending !== label) return;
       pending = null;
       queuedEffort = null;
       status.textContent = currentUnconfirmed;
-      const next = read();
-      if (next && next.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed);
-      else picker.dispose();
+      picker.sync();
     };
     expiry = setTimeout(fail, 3000);
-    const check = () => {
-      if (root._modelPicker !== picker) return;
-      const next = read();
-      if (isCurrent() && next?.conversationId === picker.id) picker.refresh(next, currentCaption, currentUnconfirmed);
-      else picker.dispose();
-    };
     try {
       await current.choose(label);
-      check();
-      if (pending === label) requestAnimationFrame(check);
+      picker.sync();
+      if (pending === label) requestAnimationFrame(picker.sync);
     } catch { fail(); }
   };
 

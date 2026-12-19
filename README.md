@@ -155,6 +155,8 @@ https://github.com/user-attachments/assets/9f5bf1c6-1284-4e17-a380-defdee83f60c
 
 ## 聊天窗口
 
+☐ **底栏 Git 分支**（桌面 App，默认关闭）。在 **设置 → 聊天窗口 → 底栏 Git 分支** 开启。分屏时，每个对话显示自己工作目录的当前分支，游离 HEAD 显示短提交哈希。悬停查看完整分支名、目录和 Worktree 标记。点击胶囊固定面板，再点击分支名或路径即可复制。如果目录不在 Git 仓库内，或对话关联了多个工作区，胶囊会自动隐藏。
+
 ☑ **右侧对话时间轴**：在对话右边缘显示极简刻度线，悬停查看消息首行摘要与时间，点击快捷跳转。默认开启。
 
 <p align="center">
@@ -343,6 +345,8 @@ node --test "test/*.test.mjs"
 10. **感谢 @kj1534 ([PR #42](https://github.com/Lumidarin/agy-capsule/pull/42))**：修复用户目录或插件父目录含目录链接时的一键更新问题。
 11. **感谢 @ebrong ([PR #43](https://github.com/Lumidarin/agy-capsule/pull/43))**：为更新胶囊增加独立开关。
 12. **感谢 @legitimate-apps ([Issue #46](https://github.com/Lumidarin/agy-capsule/issues/46))**：在额度面板显示 Gemini 重置动态的建议。
+13. **感谢 @1130752682** 提供自定义字体下底栏错位的实测数据（[Issue #54](https://github.com/Lumidarin/agy-capsule/issues/54)），并定位切换对话时原生模型菜单闪现的原因，验证了修复思路（[Issue #55](https://github.com/Lumidarin/agy-capsule/issues/55)）。
+14. **感谢 @Apparux** 在 [Issue #53](https://github.com/Lumidarin/agy-capsule/issues/53) 中提出按对话显示 Git 分支和 Worktree 的建议，并提供了读取分支的思路。
 
 ### 第三方项目
 

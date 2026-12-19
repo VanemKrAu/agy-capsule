@@ -6,6 +6,7 @@ import { homedir, release } from 'node:os';
 import { join, basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startDeckInjector } from './deck_injector.mjs';
+import { readGitBranch } from './git_branch.mjs';
 import { BUBBLE_COLOR_PRESETS, createBubbleColorStore } from './bubble_colors.mjs';
 import { createSettingsStore } from './settings.mjs';
 import { createPresentation } from './ui.mjs';
@@ -733,6 +734,8 @@ const composerFeatures = {
   readDefaultBubbleColor: () => { const s = settingsStore.read(); return s.customBubbleColorEnabled ? (s.themeColor || 'blue') : 'none'; },
   readTimeline,
   sideChatEnabled: () => settingsStore.read().showSideChatCapsules === true,
+  readGitBranch,
+  gitBranchEnabled: () => settingsStore.read().showGitBranch === true,
   readLaunchPanel,
   readBgWallpaper,
   readInputPet,

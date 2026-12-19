@@ -222,6 +222,9 @@ test('CDP pushes independent payloads to multiple split panes without moving the
   const inspectCalls = [];
   const applyCalls = [];
   const paneData = { [first]: { contextTokens: 111 }, [second]: { contextTokens: 222 } };
+  const gitReads = [];
+  panes[0].workspaceUri = 'file:///project';
+  panes[1].workspaceUri = 'file:///checkout';
   class FakeSocket {
     constructor() { this.readyState = 0; queueMicrotask(() => { this.readyState = 1; this.onopen?.(); }); }
     send(raw) {
@@ -258,7 +261,9 @@ test('CDP pushes independent payloads to multiple split panes without moving the
     injector = startDeckInjector(async (convId, exact) => {
       inspectCalls.push([convId, exact]);
       return paneData[convId] || { contextTokens: 0 };
-    }, { ...fixture, portFile: file, instanceTs: owner });
+    }, { ...fixture, portFile: file, instanceTs: owner,
+      readGitBranch: uri => { gitReads.push(uri); return { ref: uri === 'file:///project' ? 'main' : 'fix/login' }; },
+    });
     await injector.tick();
     assert.deepEqual(inspectCalls, [[first, true], [second, 'pane']], 'only the primary split pane updates the sidebar pointer');
     assert.equal(applyCalls.length, 2);
@@ -281,6 +286,12 @@ test('CDP pushes independent payloads to multiple split panes without moving the
     inspectCalls.length = 0;
     await injector.tick();
     assert.deepEqual(inspectCalls, [[first, 'pane'], [second, true]]);
+    assert.deepEqual(gitReads, [], 'no Git reads when disabled');
+    for (const data of Object.values(paneData)) data.prefs = { showGitBranch: true };
+    await injector.tick();
+    assert.deepEqual(gitReads, ['file:///project', 'file:///checkout']);
+    assert.match(applyCalls.at(-2), /"ref":"main".*"main-1"/);
+    assert.match(applyCalls.at(-1), /"ref":"fix\/login".*"main-2"/);
   } finally {
     await injector?.stop();
     globalThis.fetch = originals.fetch; globalThis.WebSocket = originals.WebSocket; Date.now = originals.now;

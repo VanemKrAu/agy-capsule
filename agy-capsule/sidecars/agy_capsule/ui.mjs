@@ -26,6 +26,10 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       cdpNotifyBodyMissing: 'An Antigravity update cleared your shortcut switch (no plugin update needed). Open the agy-capsule sidebar to restore it in one click, then restart from your shortcut.',
       notifyCdpRestart: 'Restart recovery notice',
       showSideChatCapsules: 'Side chat capsules',
+      showGitBranch: 'Git branch in footer',
+      gitBranchTip: 'Show the branch for each chat. Click to pin the panel and copy the branch or folder path. Hidden outside Git repositories.',
+      gitBranch: 'Branch', gitCommit: 'Detached HEAD', gitPath: 'Folder', gitLocal: 'Local', gitWorktree: 'Worktree',
+      gitCopy: 'Click to copy', gitCopied: 'Copied', gitCopyFailed: 'Copy failed',
       showTimeline: 'Conversation timeline',
       showDesktopPet: 'Windows desktop',
       desktopPetTip: 'Show a draggable desktop pet for chat activity and quick prompts.',
@@ -206,6 +210,10 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       cdpNotifyBodyMissing: '客户端更新清除了快捷方式调试参数（无需更新插件）。可在侧栏 agy-capsule 一键补回，再完全退出从快捷方式重开。',
       notifyCdpRestart: '更新重启失效提醒',
       showSideChatCapsules: '侧边聊天胶囊',
+      showGitBranch: '底栏 Git 分支',
+      gitBranchTip: '显示每个对话所在的分支。点击固定面板后，可复制分支名或目录路径。非 Git 目录自动隐藏。',
+      gitBranch: '分支', gitCommit: '游离 HEAD', gitPath: '目录', gitLocal: '本地', gitWorktree: 'Worktree',
+      gitCopy: '点击复制', gitCopied: '已复制', gitCopyFailed: '复制失败',
       showTimeline: '右侧对话时间轴',
       showDesktopPet: 'Windows 桌面',
       desktopPetTip: '在桌面显示可拖动的桌宠，用于查看会话状态或发起新对话。',
@@ -386,6 +394,10 @@ export function createPresentation(turnFactory = createTurnPresentation) {
       cdpNotifyBodyMissing: '用戶端更新清除了捷徑偵錯參數（無需更新外掛）。可在側欄 agy-capsule 一鍵補回，再完全結束從捷徑重開。',
       notifyCdpRestart: '更新重啟失效提醒',
       showSideChatCapsules: '側邊聊天膠囊',
+      showGitBranch: '底欄 Git 分支',
+      gitBranchTip: '顯示每個對話所在的分支。點擊固定面板後，可複製分支名稱或目錄路徑。非 Git 目錄自動隱藏。',
+      gitBranch: '分支', gitCommit: '游離 HEAD', gitPath: '目錄', gitLocal: '本機', gitWorktree: 'Worktree',
+      gitCopy: '點擊複製', gitCopied: '已複製', gitCopyFailed: '複製失敗',
       showTimeline: '右側對話時間軸',
       showDesktopPet: 'Windows 桌面',
       desktopPetTip: '在桌面顯示可拖曳的桌寵，用於查看會話狀態或開啟新對話。',
@@ -1188,7 +1200,7 @@ export function createPresentation(turnFactory = createTurnPresentation) {
     return t;
   }
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  return { version: 114, dictionaries, locale, systemLocale, apply, appearance, panelSurface, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextHistoryView, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
+  return { version: 115, dictionaries, locale, systemLocale, apply, appearance, panelSurface, resolveFontStack, formatReset, escapeHtml, formatTokens, cacheThresholds, contextThresholds, compactionPrefix, makeCacheRingSvg, cacheTooltip, cacheView, contextBreakdown, contextHistoryView, contextTooltips, renderContextTooltips, quotaTooltip, applyQuotaTooltips, quotaColor, makeRingSvg, formatGroupTitle, formatBucketLabel, activeGroupColor, quotaView, quotaStaleNote, alertView, renderAlerts, generationText, generationMarkup, renderGeneration, conversationUsageMarkup, renderConversationUsage, ...turnMethods };
 }
 
-export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 114) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;
+export const getPresentationScript = () => `if (globalThis.__agyCapsulePresentation?.version !== 115) globalThis.__agyCapsulePresentation = (${createPresentation.toString()})(${createTurnPresentation.toString()});`;

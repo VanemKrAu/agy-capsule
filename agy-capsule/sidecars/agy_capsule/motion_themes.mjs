@@ -55,6 +55,19 @@ export function createMotionThemes() {
       sec: Object.freeze([192, 118, 66]),
       speedMul: 0.95,
     }),
+    helium: Object.freeze({
+      id: 'helium',
+      family: 'gemini',
+      stops: Object.freeze(['#182942', '#2d4d73', '#4d78a6', '#82acd6']),
+      accent: '#8cbce6',
+      accentLow: '#6e94b5',
+      accentMax: '#b8dcf7',
+      back: Object.freeze([54, 88, 128]),
+      core: Object.freeze([142, 192, 236]),
+      glow: Object.freeze([232, 244, 255]),
+      sec: Object.freeze([242, 206, 222]),
+      speedMul: 1.28,
+    }),
     flash: Object.freeze({
       id: 'flash',
       family: 'gemini',
@@ -221,6 +234,7 @@ export function createMotionThemes() {
     if (/\bneon\b/i.test(raw)) return { family: 'gemini', element: 'neon' };
     if (/\bargon\b/i.test(raw)) return { family: 'gemini', element: 'argon' };
     if (/\bhydrogen\b/i.test(raw)) return { family: 'gemini', element: 'hydrogen' };
+    if (/\bhelium\b/i.test(raw)) return { family: 'gemini', element: 'helium' };
     if (/\bcarbon\b/i.test(raw)) return { family: 'gemini', element: 'carbon' };
     if (/gemini|\bflash\b/i.test(raw)) return { family: 'gemini', element: 'flash' };
     return { family: 'codex', element: 'codex' };
@@ -291,6 +305,7 @@ export function createMotionThemes() {
     if (id === 'neon') return 0.36 + e * 1.15;
     if (id === 'argon') return 0.30 + e * 0.92;
     if (id === 'hydrogen') return 0.68 + e * 1.65;
+    if (id === 'helium') return 0.50 + e * 1.28;
     if (id === 'flash') return 0.58 + e * 1.45;
     if (id === 'carbon') return 0.34 + e * 0.96;
     return (0.42 + e * 1.15) * ((pal && pal.speedMul) || 1.0);
@@ -380,7 +395,7 @@ export function createMotionThemes() {
     var cr = p.core[0], cg = p.core[1], cb = p.core[2];
     var sr = p.sec[0], sg = p.sec[1], sb = p.sec[2];
 
-    fillBaseGradient(ctx, w, h, p.stops, p.id === 'carbon' ? clock * 0.25 : flow * (p.id === 'hydrogen' ? 0.6 : 1), p.id === 'carbon' ? 0.02 : 0.035);
+    fillBaseGradient(ctx, w, h, p.stops, p.id === 'carbon' ? clock * 0.25 : flow * (p.id === 'hydrogen' ? 0.6 : p.id === 'helium' ? 0.55 : 1), p.id === 'carbon' ? 0.02 : 0.035);
     if (!ctx.save || !ctx.stroke || !ctx.arc) return;
 
     var i, s, x, y, u, px, py, vis, r, lg, rad, pass;
@@ -680,6 +695,115 @@ export function createMotionThemes() {
         }
         ctx.restore();
       }
+    } else if (p.id === 'helium') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      if (variant === 0) {
+        // Buoyant solid-sheen micro spheres drifting vertically upward with subtle warm-pink spectral refraction
+        var mist = ctx.createLinearGradient(0, 0, 0, h * 0.55);
+        mist.addColorStop(0, 'rgba(' + gr + ',' + gg + ',' + gb + ',' + (0.10 + 0.14 * e).toFixed(3) + ')');
+        mist.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = mist;
+        ctx.fillRect(0, 0, w, h * 0.55);
+
+        var visHe = 7 + e * 14;
+        for (i = 0; i < 22; i += 1) {
+          vis = clamp01(visHe - i);
+          if (vis <= 0.01) continue;
+          var hSpd = 0.24 + hash1(i + 5) * 0.28 * (0.65 + 0.7 * e);
+          u = ((clock * hSpd + hash1(i + 19)) % 1 + 1) % 1;
+          px = (hash1(i + 37) * (w + 10) - 5) + Math.sin(clock * 2.1 + i * 1.7) * (3.5 + 2.5 * e);
+          py = h + 5 - u * (h + 10);
+          var envHe = Math.sin(u * Math.PI);
+          r = (1.6 + hash1(i + 53) * 2.5) * (0.85 + 0.22 * e);
+          var colHe = i % 4 === 0 ? p.sec : p.glow;
+
+          lg = ctx.createLinearGradient(px, py + r * 3.2, px, py);
+          lg.addColorStop(0, 'rgba(255,255,255,0)');
+          lg.addColorStop(1, 'rgba(' + colHe[0] + ',' + colHe[1] + ',' + colHe[2] + ',' + (0.14 * envHe * vis * (0.4 + 0.6 * e)).toFixed(3) + ')');
+          ctx.strokeStyle = lg;
+          ctx.lineWidth = Math.max(0.7, r * 0.45);
+          ctx.beginPath(); ctx.moveTo(px, py + r * 3.2); ctx.lineTo(px, py); ctx.stroke();
+
+          if (ctx.createRadialGradient) {
+            rad = ctx.createRadialGradient(px - r * 0.3, py - r * 0.3, r * 0.08, px, py, r);
+            rad.addColorStop(0, 'rgba(255,255,255,' + (0.78 * envHe * vis).toFixed(3) + ')');
+            rad.addColorStop(0.55, 'rgba(' + colHe[0] + ',' + colHe[1] + ',' + colHe[2] + ',' + ((0.28 + 0.34 * e) * envHe * vis).toFixed(3) + ')');
+            rad.addColorStop(1, 'rgba(' + cr + ',' + cg + ',' + cb + ',0)');
+            ctx.fillStyle = rad;
+          } else {
+            ctx.fillStyle = 'rgba(' + colHe[0] + ',' + colHe[1] + ',' + colHe[2] + ',' + ((0.35 + 0.35 * e) * envHe * vis).toFixed(3) + ')';
+          }
+          ctx.beginPath(); ctx.arc(px, py, r * 1.15, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (variant === 1) {
+        // Three broad airy thermal plume ribbons with gentle phase drift
+        for (var rk = 0; rk < 3; rk += 1) {
+          var phHe = flow * (1.15 + rk * 0.32) + rk * 2.15;
+          var bandH = h * (0.24 + 0.10 * e - rk * 0.02);
+          var colR = rk === 1 ? p.sec : rk === 0 ? p.glow : p.core;
+          ctx.beginPath();
+          for (x = 0; x <= w; x += 4) {
+            y = h * (0.50 + (rk - 1) * 0.06) + Math.sin(x * 0.024 - phHe) * (h * (0.14 + 0.08 * e)) + Math.cos(x * 0.052 + phHe * 0.65) * (h * 0.05);
+            if (x === 0) ctx.moveTo(x, y - bandH * 0.5); else ctx.lineTo(x, y - bandH * 0.5);
+          }
+          for (x = w; x >= 0; x -= 4) {
+            y = h * (0.50 + (rk - 1) * 0.06) + Math.sin(x * 0.024 - phHe) * (h * (0.14 + 0.08 * e)) + Math.cos(x * 0.052 + phHe * 0.65) * (h * 0.05);
+            ctx.lineTo(x, y + bandH * 0.5);
+          }
+          ctx.closePath();
+          lg = ctx.createLinearGradient(0, 0, w, 0);
+          var ra = (rk === 0 ? 0.24 : rk === 1 ? 0.16 : 0.20) * (0.42 + 0.68 * e);
+          lg.addColorStop(0, 'rgba(' + colR[0] + ',' + colR[1] + ',' + colR[2] + ',' + (ra * 0.35).toFixed(3) + ')');
+          lg.addColorStop(0.5, 'rgba(' + colR[0] + ',' + colR[1] + ',' + colR[2] + ',' + ra.toFixed(3) + ')');
+          lg.addColorStop(1, 'rgba(' + gr + ',' + gg + ',' + gb + ',' + (ra * 0.85).toFixed(3) + ')');
+          ctx.fillStyle = lg;
+          ctx.fill();
+        }
+        ctx.beginPath();
+        var phTop = flow * 1.15;
+        for (x = 0; x <= w; x += 4) {
+          y = h * 0.44 + Math.sin(x * 0.024 - phTop) * (h * (0.14 + 0.08 * e)) + Math.cos(x * 0.052 + phTop * 0.65) * (h * 0.05);
+          if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = 'rgba(' + gr + ',' + gg + ',' + gb + ',' + (0.28 + 0.32 * e).toFixed(3) + ')';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      } else {
+        // Spectral dust drifting diagonally upward + soft expanding superfluid micro-rings
+        var ringCount = e > 0.55 ? 3 : 2;
+        for (var rIdx = 0; rIdx < ringCount; rIdx += 1) {
+          var ru = ((clock * 0.42 + rIdx / ringCount) % 1 + 1) % 1;
+          var rSeed = rIdx * 13 + Math.floor(clock * 0.42 + rIdx / ringCount);
+          var rcx = w * (0.2 + hash1(rSeed) * 0.62);
+          var rcy = h * (0.52 - (ru - 0.5) * 0.25);
+          var rr = 3 + ru * (11 + 8 * e);
+          var ringA = Math.sin(ru * Math.PI) * (0.18 + 0.28 * e);
+          var rCol = rIdx % 2 === 1 ? p.sec : p.glow;
+          ctx.strokeStyle = 'rgba(' + rCol[0] + ',' + rCol[1] + ',' + rCol[2] + ',' + ringA.toFixed(3) + ')';
+          ctx.lineWidth = 1.05 * (1 - ru * 0.45);
+          ctx.beginPath(); ctx.arc(rcx, rcy, rr, 0, Math.PI * 2); ctx.stroke();
+        }
+        var visDust = 8 + e * 14;
+        ctx.lineCap = 'round';
+        for (i = 0; i < 22; i += 1) {
+          vis = clamp01(visDust - i);
+          if (vis <= 0.01) continue;
+          px = ((flow * (18 + hash1(i) * 26) + hash1(i + 17) * (w + 24)) % (w + 24)) - 12;
+          var rise = ((clock * (0.18 + hash1(i + 29) * 0.22) + hash1(i + 41)) % 1 + 1) % 1;
+          py = h + 4 - rise * (h + 8);
+          var envD = Math.sin(rise * Math.PI);
+          var colD = i % 3 === 0 ? p.sec : p.glow;
+          var sz = 0.8 + hash1(i + 61) * 1.15;
+          var tailHe = 3 + 5 * e;
+          lg = ctx.createLinearGradient(px - tailHe, py + tailHe * 0.65, px, py);
+          lg.addColorStop(0, 'rgba(255,255,255,0)');
+          lg.addColorStop(1, 'rgba(' + colD[0] + ',' + colD[1] + ',' + colD[2] + ',' + ((0.30 + 0.38 * e) * envD * vis).toFixed(3) + ')');
+          ctx.strokeStyle = lg; ctx.lineWidth = sz;
+          ctx.beginPath(); ctx.moveTo(px - tailHe, py + tailHe * 0.65); ctx.lineTo(px, py); ctx.stroke();
+        }
+      }
+      ctx.restore();
     } else {
       // ⚡ Flash (fallback lightning element for Gemini Flash / Pro / generic Gemini)
       ctx.save();
@@ -1075,6 +1199,21 @@ export function createMotionThemes() {
               ctx.lineWidth = isFH ? 0.9 : 0.65;
               ctx.beginPath(); ctx.arc(qx, qy, q.size * (0.65 + 0.5 * d), 0, Math.PI * 2); ctx.stroke();
             }
+          }
+        } else if (elementId === 'helium') {
+          var visQHe = 6 + energy * 12;
+          ctx.globalCompositeOperation = 'screen';
+          for (i = 0; i < CHAMBER_QUANTA.length; i += 1) {
+            var qvHe = clamp01(visQHe - i);
+            if (qvHe <= 0.01) continue;
+            var qHe = CHAMBER_QUANTA[i];
+            var uRise = ((qHe.phase + oPhase * qHe.speed * 0.36) % 1 + 1) % 1;
+            var qxHe = inset + hash1(i + 37) * fullL + Math.sin(oPhase * 1.8 + i) * 3.0;
+            var qyHe = cy + cylR - uRise * (cylR * 2);
+            var envO = Math.sin(uRise * Math.PI);
+            var cHe = i % 4 === 0 ? primaryPal.sec : primaryPal.glow;
+            ctx.fillStyle = 'rgba(' + cHe[0] + ',' + cHe[1] + ',' + cHe[2] + ',' + ((0.32 + 0.36 * energy) * envO * qvHe * bgRev).toFixed(3) + ')';
+            ctx.beginPath(); ctx.arc(qxHe, qyHe, qHe.size * (0.75 + 0.45 * qHe.radiusFrac), 0, Math.PI * 2); ctx.fill();
           }
         } else if (elementId === 'carbon') {
           ctx.globalCompositeOperation = 'screen';
