@@ -5,7 +5,7 @@
   "publisher": "lumidarin",
   "version": "0.2.12",
   "icon": "ide/logo.png",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": "https://github.com/Lumidarin/agy-capsule",
   "engines": {
     "vscode": "^1.107.0"

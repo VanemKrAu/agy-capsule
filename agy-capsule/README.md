@@ -80,4 +80,4 @@ Run the scripts from the repository root:
 
 ## License
 
-[MIT](../LICENSE)
+[MITNC-1.0](../LICENSE)

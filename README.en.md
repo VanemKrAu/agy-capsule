@@ -348,4 +348,4 @@ Issues and pull requests are welcome. See the [contribution guide](./CONTRIBUTIN
 
 ## License
 
-[MIT](./LICENSE)
+[MITNC-1.0](./LICENSE)
