@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   bucketStartSec,
+  canonicalizePoolId,
   createQuotaHistory,
   detectResetEvent,
   extractQuotaSample,
   hashAccountKey,
+  mergeStores,
 } from '../agy-capsule/sidecars/agy_capsule/quota_history.mjs';
 import { createQuotaHistoryPresentation } from '../agy-capsule/sidecars/agy_capsule/quota_history_ui.mjs';
 import { createUsagePresentation } from '../agy-capsule/sidecars/agy_capsule/usage_ui.mjs';
@@ -368,3 +370,88 @@ for (const keepOther of [false, true]) {
     assert.equal(open().read({ accountId: 'target' }).pools[0].windows['5h'].buckets[0].first, 400);
   });
 }
+
+test('canonicalizePoolId and quota history merge renamed Gemini element pools losslessly', () => {
+  assert.equal(canonicalizePoolId('Gemini 4 Carbon'), 'Gemini Carbon');
+  assert.equal(canonicalizePoolId('Gemini 4 Argon'), 'Gemini Argon');
+  assert.equal(canonicalizePoolId('Gemini Carbon'), 'Gemini Carbon');
+  assert.equal(canonicalizePoolId('Gemini 4 Pro'), 'Gemini 4 Pro');
+  assert.equal(canonicalizePoolId('Gemini Models'), 'Gemini Models');
+  assert.equal(canonicalizePoolId('Claude and GPT models'), 'Claude and GPT models');
+
+  const sample = extractQuotaSample([
+    { displayName: 'Gemini 4 Carbon', buckets: [{ window: '5h', remainingFraction: 0.75, resetTime: '2026-12-13T17:00:00Z' }] },
+  ], BASE_MS);
+  assert.equal(sample.pools[0].id, 'Gemini Carbon');
+
+  const dir = mkdtempSync(join(tmpdir(), 'agy-qh-canon-'));
+  try {
+    const file = join(dir, 'quota-history.json');
+    const nowSec = Math.floor(BASE_MS / 1000) + 3600;
+    const oldSlot = bucketStartSec(nowSec - 3600, '5h');
+    const newSlot = bucketStartSec(nowSec, '5h');
+    writeFileSync(file, JSON.stringify({
+      version: 1,
+      accounts: {
+        acctA: {
+          pools: {
+            'Gemini 4 Carbon': {
+              '5h': {
+                last: { at: oldSlot + 300, pct: 800, reset: newSlot + 18000 },
+                buckets: [{ t: oldSlot, first: 900, last: 800, min: 800, at: oldSlot + 300, reset: newSlot + 18000, n: 2 }],
+                resets: [oldSlot - 600],
+              },
+            },
+            'Gemini Carbon': {
+              '5h': {
+                last: { at: newSlot + 300, pct: 600, reset: newSlot + 18000 },
+                buckets: [{ t: newSlot, first: 700, last: 600, min: 600, at: newSlot + 300, reset: newSlot + 18000, n: 1 }],
+                resets: [newSlot - 300],
+              },
+            },
+          },
+        },
+      },
+      clearTokens: {},
+    }));
+
+    const history = createQuotaHistory({ filePath: file, now: () => nowSec * 1000 });
+    const data = history.read({
+      accountId: 'acctA',
+      currentGroups: [{ displayName: 'Gemini 4 Carbon', buckets: [{ window: 'weekly', remainingFraction: 0.9 }] }],
+    });
+    assert.deepEqual(data.pools.map(p => p.id), ['Gemini Carbon']);
+    const win5h = data.pools[0].windows['5h'];
+    assert.equal(win5h.buckets.length, 2, 'keeps buckets from both old and new pool names');
+    assert.deepEqual(win5h.buckets.map(b => b.t), [oldSlot, newSlot]);
+    assert.equal(win5h.last.pct, 600);
+    assert.deepEqual(win5h.resets, [oldSlot - 600, newSlot - 300]);
+    assert.ok(data.pools[0].windows.weekly, 'matches live Gemini 4 Carbon group to canonical Gemini Carbon pool');
+
+    const ui = createPresentation();
+    const qhUi = createQuotaHistoryPresentation(ui.formatGroupTitle, ui.escapeHtml);
+    const view = qhUi.buildQuotaHistoryView(data, { pool: 'Gemini 4 Carbon', window: '5h', nowSec });
+    assert.equal(view.selectedPool, 'Gemini Carbon');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+
+  const nowSec = Math.floor(BASE_MS / 1000) + 3600;
+  const t1 = bucketStartSec(nowSec - 3600, '5h');
+  const t2 = bucketStartSec(nowSec, '5h');
+  const merged = mergeStores(
+    {
+      version: 1,
+      accounts: { a: { pools: { 'Gemini 4 Carbon': { '5h': { last: { at: t1, pct: 800, reset: 0 }, buckets: [{ t: t1, first: 800, last: 800, min: 800, at: t1, reset: 0, n: 1 }], resets: [] } } } } },
+      clearTokens: {},
+    },
+    {
+      version: 1,
+      accounts: { a: { pools: { 'Gemini Carbon': { '5h': { last: { at: t2, pct: 600, reset: 0 }, buckets: [{ t: t2, first: 600, last: 600, min: 600, at: t2, reset: 0, n: 1 }], resets: [] } } } } },
+      clearTokens: {},
+    },
+    nowSec,
+  );
+  assert.deepEqual(Object.keys(merged.accounts.a.pools), ['Gemini Carbon']);
+  assert.equal(merged.accounts.a.pools['Gemini Carbon']['5h'].buckets.length, 2);
+});

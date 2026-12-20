@@ -338,8 +338,8 @@ test('usage by model aggregates effort tiers into model families, merges respons
   assert.equal(recent.bars.length, 14);
   assert.equal(recent.range, '2026-11-06 – 11-19');
   assert.deepEqual([recent.older, recent.newer, recent.tokens, recent.requests], [true, false, 2500, 3]);
-  // Claude Opus 5.5 (6500 all-time: 6000 Medium + 500 claude-opus-5-5-high) outranks Gemini 4 Argon (5000).
-  assert.deepEqual(recent.models.map(m => [m.name, m.tokens]), [['Gemini 4 Argon', 2000], ['Claude Opus 5.5', 500]]);
+  // Claude Opus 5.5 (6500 all-time: 6000 Medium + 500 claude-opus-5-5-high) outranks Gemini Argon (5000).
+  assert.deepEqual(recent.models.map(m => [m.name, m.tokens]), [['Gemini Argon', 2000], ['Claude Opus 5.5', 500]]);
   assert.deepEqual(recent.models[0].tiers.map(t => [t.tier, t.tokens]), [['High', 1000], ['Medium', 1000]]);
   assert.deepEqual(recent.models[1].tiers.map(t => [t.tier, t.tokens]), [['High', 500]]);
   const claudeColor = recent.models[1].color;
@@ -395,9 +395,9 @@ test('usage by model aggregates effort tiers into model families, merges respons
   assert.deepEqual(
     merged.models.map(m => [m.name, m.tokens]),
     [
-      ['Gemini 4 Hydrogen', 6000],
-      ['Gemini 4 Argon', 4500],
-      ['Gemini 4 Neon', 2300],
+      ['Gemini Hydrogen', 6000],
+      ['Gemini Argon', 4500],
+      ['Gemini Neon', 2300],
       ['gemini-3.8-flash', 1200],
       ['Claude Opus 5.5', 1000],
     ],
@@ -447,8 +447,34 @@ test('usage by model aggregates effort tiers into model families, merges respons
   };
   const futureWeek = usageUi.modelView(withFuture, { today: '2026-11-19', period: 'week' });
   assert.equal(futureWeek.tokens, 100);
-  assert.deepEqual(futureWeek.models.map(m => [m.name, m.tokens]), [['Gemini 4 Argon', 100]], 'future-dated models must not crowd real models into Other models');
+  assert.deepEqual(futureWeek.models.map(m => [m.name, m.tokens]), [['Gemini Argon', 100]], 'future-dated models must not crowd real models into Other models');
   assert.equal(usageUi.modelView(withFuture, { today: '2026-11-19', period: 'month' }).tokens, 100);
+});
+
+test('Gemini element models merge pre-rename "4" names, post-rename names, and response_model slugs without affecting other models', () => {
+  assert.deepEqual(usageUi.splitModelName('Gemini 4 Neon (High)'), { key: 'gemini-neon', family: 'Gemini Neon', tier: 'High', isDisplay: true });
+  assert.deepEqual(usageUi.splitModelName('Gemini Neon (High)'), { key: 'gemini-neon', family: 'Gemini Neon', tier: 'High', isDisplay: true });
+  assert.deepEqual(usageUi.splitModelName('gemini-4-neon-high'), { key: 'gemini-neon', family: 'gemini-neon', tier: 'High', isDisplay: false });
+  assert.deepEqual(usageUi.splitModelName('models/gemini-4-neon-medium'), { key: 'gemini-neon', family: 'gemini-neon', tier: 'Medium', isDisplay: false });
+  // Non-element models keep their version numbers.
+  assert.deepEqual(usageUi.splitModelName('Gemini 4 Pro (High)'), { key: 'gemini-4-pro', family: 'Gemini 4 Pro', tier: 'High', isDisplay: true });
+  assert.deepEqual(usageUi.splitModelName('Gemini 3 Pro (High)'), { key: 'gemini-3-pro', family: 'Gemini 3 Pro', tier: 'High', isDisplay: true });
+  assert.deepEqual(usageUi.splitModelName('Claude Opus 4.6 (Thinking, High)'), { key: 'claude-opus-4-6', family: 'Claude Opus 4.6', tier: 'High', isDisplay: true });
+
+  const mixed = {
+    days: [{
+      date: '2026-11-19',
+      ...bucket(3, 1800, 0, 0, 0),
+      models: [
+        { name: 'Gemini 4 Neon (High)', ...bucket(1, 700, 0, 0, 0) },
+        { name: 'Gemini Neon (Medium)', ...bucket(1, 600, 0, 0, 0) },
+        { name: 'gemini-4-neon-high', ...bucket(1, 500, 0, 0, 0) },
+      ],
+    }],
+  };
+  const view = usageUi.modelView(mixed, { today: '2026-11-19', period: 'day' });
+  assert.deepEqual(view.models.map(m => [m.name, m.tokens]), [['Gemini Neon', 1800]]);
+  assert.deepEqual(view.models[0].tiers.map(t => [t.tier, t.tokens]), [['High', 1200], ['Medium', 600]]);
 });
 
 test('the model block renders effort-tier tooltips, stacked bars, paging controls, and standalone unread notices', () => {
@@ -462,7 +488,7 @@ test('the model block renders effort-tier tooltips, stacked bars, paging control
   assert.match(html, /class="usage-range" data-usage-calendar-toggle aria-haspopup="dialog" aria-expanded="false" title="选择日期 · 2026-11-06 – 11-19"><span class="usage-range-text">2026-11-06 – 11-19<\/span>/);
   assert.match(html, /data-usage-shift="-1" aria-label="更早">‹/);
   assert.match(html, /data-usage-shift="1" aria-label="更晚" disabled>›/);
-  assert.match(html, /class="usage-model-name">Gemini 4 Argon<\/span><span class="usage-model-share">80%<\/span><span class="usage-model-tokens">2\.0K<\/span>/);
+  assert.match(html, /class="usage-model-name">Gemini Argon<\/span><span class="usage-model-share">80%<\/span><span class="usage-model-tokens">2\.0K<\/span>/);
   assert.match(html, /class="usage-model-name">Claude Opus 5\.5<\/span><span class="usage-model-share">20%<\/span><span class="usage-model-tokens">500<\/span>/);
   const modelTips = parseTips(html);
   assert.ok(modelTips.some(tip => tip.meta === '2 次请求'
@@ -890,7 +916,7 @@ test('usage charts emit structured data-usage-tip attributes and format tooltip 
   const barSpec = modTips.find(tip => tip.title === '2026-11-19' && tip.total === '1,500 tokens');
   assert.deepEqual(barSpec?.groups?.[0], [
     { label: 'Claude Opus 5.5', value: '500', color: '#388bfd' },
-    { label: 'Gemini 4 Argon', value: '1,000', color: '#e86a24' },
+    { label: 'Gemini Argon', value: '1,000', color: '#e86a24' },
   ]);
   assert.doesNotMatch(modHtml, /data-usage-tip-colors=/, 'colors travel inside the structured tip payload');
   assert.doesNotMatch(modHtml, /class="usage-bar"[^>]*\btitle=/, 'model bars must not use native title tooltips');

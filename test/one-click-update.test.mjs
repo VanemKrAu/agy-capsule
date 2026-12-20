@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { rename } from 'node:fs/promises';
@@ -212,9 +212,52 @@ test('declines downgrades, a changed release, a pending marker and a source chec
   assert.deepEqual(await update(latest), { status: 'error', reason: 'busy', diagnostics: { step: 'inspect' } });
   assert.equal(readFileSync(instance.marker, 'utf8'), 'other installer');
   rmSync(instance.marker);
-  mkdirSync(join(instance.temp, '.git'));
+  mkdirSync(join(instance.root, '.git'));
   assert.deepEqual(await update(latest), { status: 'error', reason: 'notInstalled', diagnostics: { step: 'inspect' } });
   instance.unchanged();
+});
+
+test('allows one-click update under ignored ancestor dotfiles repos, but blocks tracked plugins and source checkouts', async t => {
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, stdio: 'ignore', windowsHide: true });
+
+  // 1. Ancestor dotfiles repo at ~/.gemini/config ignoring plugins/agy-capsule/
+  const configDotfiles = fixture(t);
+  const configDir = join(configDotfiles.temp, '.gemini', 'config');
+  git(configDir, 'init', '-b', 'main');
+  writeFileSync(join(configDir, '.gitignore'), '*\n!agy-capsule/\n');
+  assert.deepEqual(await configDotfiles.updater(async () => new Response(archive()))(latest), { status: 'updated', version: latest });
+  assert.equal(readFileSync(join(configDotfiles.root, 'plugin.json'), 'utf8'), manifest(latest));
+
+  // 2. Ancestor dotfiles repo at home dir (~) ignoring .gemini/config/plugins/agy-capsule/
+  const homeDotfiles = fixture(t);
+  git(homeDotfiles.temp, 'init', '-b', 'main');
+  writeFileSync(join(homeDotfiles.temp, '.gitignore'), '.gemini/config/plugins/agy-capsule/\n');
+  assert.deepEqual(await homeDotfiles.updater(async () => new Response(archive()))(latest), { status: 'updated', version: latest });
+  assert.equal(readFileSync(join(homeDotfiles.root, 'plugin.json'), 'utf8'), manifest(latest));
+
+  // 3. Ancestor Git repo that actively tracks a file inside plugins/agy-capsule/
+  const tracked = fixture(t);
+  const trackedConfigDir = join(tracked.temp, '.gemini', 'config');
+  git(trackedConfigDir, 'init', '-b', 'main');
+  writeFileSync(join(trackedConfigDir, '.gitignore'), '*\n');
+  git(trackedConfigDir, 'add', '-f', 'plugins/agy-capsule/plugin.json');
+  assert.deepEqual(
+    await tracked.updater(async () => assert.fail('must not fetch'))(latest),
+    { status: 'error', reason: 'notInstalled', diagnostics: { step: 'inspect' } },
+  );
+  tracked.unchanged();
+
+  // 4. Direct parent directory structured as the agy-capsule source checkout
+  const checkout = fixture(t);
+  mkdirSync(join(checkout.pluginsDirectory, '.git'));
+  writeFileSync(join(checkout.pluginsDirectory, 'install.sh'), '#!/bin/sh\n');
+  assert.deepEqual(
+    await checkout.updater(async () => assert.fail('must not fetch'))(latest),
+    { status: 'error', reason: 'notInstalled', diagnostics: { step: 'inspect' } },
+  );
+  rmSync(join(checkout.pluginsDirectory, '.git'), { recursive: true, force: true });
+  rmSync(join(checkout.pluginsDirectory, 'install.sh'));
+  checkout.unchanged();
 });
 
 test('installs only staged runtime files under the reload marker, rejects concurrent runs, and preserves settings', async t => {

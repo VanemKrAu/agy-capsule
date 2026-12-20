@@ -186,3 +186,17 @@ test('launchInfoTransparency validates 0-100, propagates into view signature, an
   assert.ok(LAUNCH_PANEL_CSS.includes('.lp.bare .hm{width:var(--lp-hm-w,auto);max-width:100%}'), 'respects explicit heatmap column width in compact bare mode');
   assert.ok(code.includes('const isRowBand = isFill || (hasImage && isCompactH'), 'keeps bare layout independent of wallpaper style when no image');
 });
+
+test('launch panel modelShares merges Gemini 4 element names, renamed display names, and slugs', () => {
+  const m = (name, tokens) => ({ name, requests: 1, uncached: tokens, cacheRead: 0, cacheWrite: 0, output: 0 });
+  const usage = { days: [
+    { date: '2026-11-30', models: [
+      m('Gemini 4 Neon (High)', 400),
+      m('Gemini Neon (Low)', 350),
+      m('gemini-4-neon-medium', 250),
+    ] },
+  ] };
+  const view = buildLaunchView({ prefs: { ...DEFAULT_SETTINGS, language: 'en' }, usage, presentation, now: NOW });
+  assert.deepEqual(view.models.week.map(r => [r.name, r.pct]), [['Gemini Neon', '100%']]);
+  assert.deepEqual(view.models.all.map(r => [r.name, r.pct]), [['Gemini Neon', '100%']]);
+});

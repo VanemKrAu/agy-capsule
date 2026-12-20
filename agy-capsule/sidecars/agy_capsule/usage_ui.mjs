@@ -193,11 +193,14 @@ export function createUsagePresentation(formatTokens, escapeHtml) {
   const SLUG_TIER_RE = /^([^\s()]+?)(?:-thinking)?-(off|minimal|low|medium|high|xhigh|extra|max)(?:-thinking)?$/i;
   const SLUG_THINK_RE = /^([^\s()]+)-(thinking)$/i;
 
+  const GEMINI_ELEMENT_VERSION_RE = /^(gemini)([\s._-]+)4([\s._-]+)(neon|carbon|hydrogen|helium|argon)(?=$|[\s._(-])/i;
+  const canonicalizeGeminiElementName = raw => String(raw || '').replace(GEMINI_ELEMENT_VERSION_RE, '$1$2$4');
+
   // Groups effort variants under their model family while keeping the tier for hover details.
   // Also strips trailing effort tiers from fallback response_model slugs and aligns their key
   // with display names when both appear in the history.
   function splitModelName(raw) {
-    const trimmed = String(raw || '').trim().replace(/^models\//i, '').trim();
+    const trimmed = canonicalizeGeminiElementName(String(raw || '').trim().replace(/^models\//i, '').trim());
     if (!trimmed) return { key: '', family: '', tier: '', isDisplay: false };
     let family = trimmed;
     let tier = '';

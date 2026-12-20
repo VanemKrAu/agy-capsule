@@ -43,13 +43,19 @@ export function bucketStartSec(epochSec, window) {
   return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0, 0, 0).getTime() / 1000);
 }
 
+const GEMINI_ELEMENT_VERSION_RE = /^(gemini)([\s._-]+)4([\s._-]+)(neon|carbon|hydrogen|helium|argon)(?=$|[\s._(-])/i;
+
+export function canonicalizePoolId(raw) {
+  return String(raw || '').trim().replace(GEMINI_ELEMENT_VERSION_RE, '$1$2$4');
+}
+
 export function extractQuotaSample(groups, observedAtMs, { cloudPaygo = false } = {}) {
   if (cloudPaygo === true || !Array.isArray(groups) || groups.length === 0) return null;
   if (!Number.isFinite(observedAtMs) || observedAtMs <= 0) return null;
   const observedAtSec = Math.floor(observedAtMs / 1000);
   const pools = [];
   for (const group of groups) {
-    const id = typeof group?.displayName === 'string' ? group.displayName.trim() : '';
+    const id = typeof group?.displayName === 'string' ? canonicalizePoolId(group.displayName) : '';
     if (!id || !Array.isArray(group.buckets)) continue;
     const buckets = [];
     for (const bucket of group.buckets) {
@@ -136,12 +142,23 @@ function normalizeStore(raw) {
     if (!acctKey || !acctVal || typeof acctVal !== 'object' || !acctVal.pools || typeof acctVal.pools !== 'object') continue;
     const pools = {};
     for (const [poolId, poolVal] of Object.entries(acctVal.pools)) {
-      if (!poolId || !poolVal || typeof poolVal !== 'object') continue;
+      const canonicalId = canonicalizePoolId(poolId);
+      if (!canonicalId || !poolVal || typeof poolVal !== 'object') continue;
       const winMap = {};
       for (const win of ['5h', 'weekly']) {
         if (poolVal[win]) winMap[win] = sanitizeWindowState(poolVal[win]);
       }
-      if (Object.keys(winMap).length) pools[poolId] = winMap;
+      if (!Object.keys(winMap).length) continue;
+      if (!pools[canonicalId]) {
+        pools[canonicalId] = winMap;
+      } else {
+        for (const win of ['5h', 'weekly']) {
+          if (!winMap[win]) continue;
+          pools[canonicalId][win] = pools[canonicalId][win]
+            ? mergeWindowStates(pools[canonicalId][win], winMap[win], 0)
+            : winMap[win];
+        }
+      }
     }
     if (Object.keys(pools).length) accounts[acctKey] = { pools };
   }
@@ -190,13 +207,27 @@ function mergeWindowStates(a, b, cutoffSec) {
   return { last: last ? { ...last } : null, buckets, resets };
 }
 
+function collectPoolsByCanonicalId(rawPools = {}) {
+  const out = {};
+  for (const [poolId, poolVal] of Object.entries(rawPools)) {
+    const canonicalId = canonicalizePoolId(poolId);
+    if (!canonicalId || !poolVal || typeof poolVal !== 'object') continue;
+    const target = out[canonicalId] ??= {};
+    for (const win of ['5h', 'weekly']) {
+      if (!poolVal[win]) continue;
+      target[win] = target[win] ? mergeWindowStates(target[win], poolVal[win], 0) : poolVal[win];
+    }
+  }
+  return out;
+}
+
 export function mergeStores(base, incoming, nowSec) {
   const merged = emptyStore();
   merged.clearTokens = { ...base?.clearTokens, ...incoming?.clearTokens };
   const acctKeys = new Set([...Object.keys(base?.accounts || {}), ...Object.keys(incoming?.accounts || {})]);
   for (const acctKey of acctKeys) {
-    const poolsA = base?.accounts?.[acctKey]?.pools || {};
-    const poolsB = incoming?.accounts?.[acctKey]?.pools || {};
+    const poolsA = collectPoolsByCanonicalId(base?.accounts?.[acctKey]?.pools);
+    const poolsB = collectPoolsByCanonicalId(incoming?.accounts?.[acctKey]?.pools);
     const poolIds = new Set([...Object.keys(poolsA), ...Object.keys(poolsB)]);
     const pools = {};
     for (const poolId of poolIds) {
@@ -393,7 +424,7 @@ export function createQuotaHistory({ filePath = quotaHistoryPath(), now = Date.n
         const cutoffSec = nowSec - QUOTA_WINDOW_SPECS[win].retentionSec;
         const buckets = (ws?.buckets || []).filter(b => b.t >= cutoffSec).map(b => ({ ...b }));
         const resets = dedupResets(ws?.resets || [], cutoffSec);
-        const curGroup = Array.isArray(currentGroups) ? currentGroups.find(g => String(g?.displayName || '').trim() === id) : null;
+        const curGroup = Array.isArray(currentGroups) ? currentGroups.find(g => canonicalizePoolId(g?.displayName) === id) : null;
         const hasLiveWindow = Boolean(curGroup?.buckets?.some(b => b?.window === win));
         if (buckets.length || resets.length || (p && hasLiveWindow && Object.keys(p).length)) {
           windows[win] = {

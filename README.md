@@ -347,6 +347,8 @@ node --test "test/*.test.mjs"
 12. **感谢 @legitimate-apps ([Issue #46](https://github.com/Lumidarin/agy-capsule/issues/46))**：在额度面板显示 Gemini 重置动态的建议。
 13. **感谢 @1130752682** 提供自定义字体下底栏错位的实测数据（[Issue #54](https://github.com/Lumidarin/agy-capsule/issues/54)），并定位切换对话时原生模型菜单闪现的原因，验证了修复思路（[Issue #55](https://github.com/Lumidarin/agy-capsule/issues/55)）。
 14. **感谢 @Apparux** 在 [Issue #53](https://github.com/Lumidarin/agy-capsule/issues/53) 中提出按对话显示 Git 分支和 Worktree 的建议，并提供了读取分支的思路。
+15. **感谢 @FurudeKanri** 在 [Issue #56](https://github.com/Lumidarin/agy-capsule/issues/56) 中定位了上级 dotfiles 仓库触发一键更新误报的原因并提出区分建议。
+16. **感谢 @Omewater** 在 [Issue #57](https://github.com/Lumidarin/agy-capsule/issues/57) 中完整排查了 Gemini 元素模型去 `4` 改名后的统计与额度历史拆分问题，并给出了自包含归一化思路。
 
 ### 第三方项目
 

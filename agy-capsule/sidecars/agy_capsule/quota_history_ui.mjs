@@ -171,6 +171,9 @@ export function createQuotaHistoryPresentation(formatGroupTitle, escapeHtml) {
     return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate() + dayShift, nextHalf * 12, 0, 0, 0).getTime() / 1000);
   }
 
+  const GEMINI_ELEMENT_VERSION_RE = /^(gemini)([\s._-]+)4([\s._-]+)(neon|carbon|hydrogen|helium|argon)(?=$|[\s._(-])/i;
+  const canonicalizePoolId = raw => String(raw || '').trim().replace(GEMINI_ELEMENT_VERSION_RE, '$1$2$4');
+
   function buildQuotaHistoryView(data, { pool = '', window = '5h', shift = 0, nowSec = Math.floor(Date.now() / 1000) } = {}) {
     const win = window === 'weekly' ? 'weekly' : '5h';
     const cfg = WINDOW_CFG[win];
@@ -178,7 +181,8 @@ export function createQuotaHistoryPresentation(formatGroupTitle, escapeHtml) {
     if (!pools.length) {
       return { pools: [], selectedPool: '', window: win, hasWindow: false, slots: [], resetsOnPage: 0, older: false, newer: false, latest: null, range: '' };
     }
-    const chosen = pools.find(p => p.id === pool) || pools[0];
+    const targetPool = canonicalizePoolId(pool);
+    const chosen = pools.find(p => p.id === pool || canonicalizePoolId(p.id) === targetPool) || pools[0];
     const winData = chosen.windows?.[win] || null;
     const buckets = winData?.buckets || [];
     const resets = winData?.resets || [];

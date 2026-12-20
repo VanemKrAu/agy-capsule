@@ -1,6 +1,7 @@
+import { execFile } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, join, posix, relative, resolve, win32 } from 'node:path';
+import { basename, dirname, join, posix, relative, resolve, sep, win32 } from 'node:path';
 import { compareVersions, parseVersion, REPO } from './version_check.mjs';
 import { downloadArchive, readRuntimeArchive, ROOT_FILES, SIDECAR_PATH, UpdateError } from './update_archive.mjs';
 
@@ -37,6 +38,27 @@ async function resolveExisting(path) {
   }
 }
 
+async function isSourceCheckoutRoot(dir, canonical) {
+  if (dir !== dirname(canonical)) return false;
+  return Boolean(await info(join(dir, 'install.sh')) || await info(join(dir, 'scripts', 'manage-plugin.ps1')));
+}
+
+function isTrackedByAncestorGit(repoRoot, canonical) {
+  const rel = relative(repoRoot, canonical).split(sep).join('/');
+  return new Promise(resolveResult => {
+    execFile(
+      'git',
+      ['-c', 'safe.directory=*', '-C', repoRoot, 'ls-files', '--', rel],
+      { timeout: 3000, windowsHide: true, maxBuffer: 1024 * 1024 },
+      (error, stdout) => {
+        if (!error) return resolveResult(stdout.trim().length > 0);
+        if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return resolveResult(true);
+        return resolveResult(null);
+      },
+    );
+  });
+}
+
 async function installedRoot(sidecarDirectory, pluginsDirectory) {
   const root = resolve(sidecarDirectory, '../..');
   if (relative(sidecarDirectory, join(root, SIDECAR_PATH))) {
@@ -61,7 +83,15 @@ async function installedRoot(sidecarDirectory, pluginsDirectory) {
   const config = await realpath(join(homedir(), '.gemini', 'config')).catch(() => null);
   if (config && !relative(canonical, join(config, 'agy-capsule'))) throw new UpdateError('notInstalled');
   for (let path = canonical;; path = dirname(path)) {
-    if (await info(join(path, '.git'))) throw new UpdateError('notInstalled');
+    if (await info(join(path, '.git'))) {
+      if (path === canonical || await isSourceCheckoutRoot(path, canonical)) {
+        throw new UpdateError('notInstalled');
+      }
+      const tracked = await isTrackedByAncestorGit(path, canonical);
+      if (tracked === true || (tracked === null && path === dirname(canonical))) {
+        throw new UpdateError('notInstalled');
+      }
+    }
     if (path === dirname(path)) break;
   }
   return canonical;
