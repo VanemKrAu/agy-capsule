@@ -5,7 +5,9 @@
 <h1 align="center">agy-capsule</h1>
 
 <p align="center">
-  <a href="https://github.com/delip/declauded"><img src="https://raw.githubusercontent.com/delip/declauded/main/declauded.svg" alt="declauded" height="20"></a>
+  <a href="https://github.com/delip/declauded"><img src="https://raw.githubusercontent.com/delip/declauded/main/svg/declauded-large.svg" alt="declauded" height="28"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-dc2626?style=for-the-badge&labelColor=24292f" alt="License: MITNC-1.0" height="28"></a>
+  <img src="https://img.shields.io/badge/For-Antigravity-3b82f6?style=for-the-badge&labelColor=24292f" alt="For Antigravity" height="28">
 </p>
 
 <p align="center">
