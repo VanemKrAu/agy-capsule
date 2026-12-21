@@ -5,6 +5,10 @@
 <h1 align="center">agy-capsule</h1>
 
 <p align="center">
+  <a href="https://github.com/delip/declauded"><img src="https://raw.githubusercontent.com/delip/declauded/main/declauded.svg" alt="declauded" height="20"></a>
+</p>
+
+<p align="center">
   <b>给 Antigravity 的输入框加一行状态栏。</b><br />不用离开对话，就能看到上下文占用、额度重置时间和首字等待时长。
 </p>
 
